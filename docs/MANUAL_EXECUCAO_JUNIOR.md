@@ -5,7 +5,7 @@
 | Campo | Valor |
 | :--- | :--- |
 | **Código do Documento** | `DOC-ARCH-MAN-001` |
-| **Versão do Manual** | `1.2.0` (compatível com **ArchDecision `v0.8.1`**) |
+| **Versão do Manual** | `1.3.0` (compatível com **ArchDecision `v0.8.1`**) |
 | **Status** | `Aprovado` |
 | **Data da Versão** | `2026-12-15` |
 | **Autor** | José SEO Ayres (`maciotaseo@gmail.com` · [https://maciota.com.br](https://maciota.com.br)) |
@@ -20,13 +20,34 @@
 | `1.0.0` | `2026-12-15` | José SEO Ayres | Versão inicial com cronograma, 9 fontes/CSVs, comandos CLI, Web UI e troubleshooting (`c6bc581`). |
 | `1.1.0` | `2026-12-15` | José SEO Ayres | Revisão sequencial: pré-teste de ambiente, formatação decimal/UTF-8, portões entre fases, aviso de terminal ocupado no `serve`, passo a passo GA4 Forma Livre, `html_manifest.json` e importação Google Docs/Jira (`b4bb4bd`). |
 | `1.1.1` | `2026-12-15` | José SEO Ayres | Adaptação de todos os caminhos e comandos para pasta isolada `E:\Clientes\Neil Patel\Clientes\<Cliente>\<AAAA-MM>\` (`init-audit`, `--client`, `--period`) (`8f8a29c`). |
-| `1.2.0` | `2026-12-15` | José SEO Ayres | Inclusão do Controle de Informação Documentada (Código, Versão, Status, Aprovador e Histórico de Revisões) conforme diretriz global ISO 9001 Cl. 7.5. |
+| `1.2.0` | `2026-12-15` | José SEO Ayres | Inclusão do Controle de Informação Documentada (Código, Versão, Status, Aprovador e Histórico de Revisões) conforme diretriz global ISO 9001 Cl. 7.5 (`2ce14cf`). |
+| `1.3.0` | `2026-12-15` | José SEO Ayres | Inclusão da **Lista de Checagem Rápida** no início do manual (documento de entrada, colunas, pasta destino e preparação/limpeza). |
 
 ---
 
 **Para quem é este manual:** analista júnior executando uma auditoria completa de **Arquitetura da Informação, Linkagem Interna, Indexabilidade (= Entendimento pela Máquina) e Jornada de Conversão** do zero até a entrega final para o cliente.
 
 > **Regra de ouro antes de começar:** siga as fases **na ordem exata** (Fase 0 → Fase 6). Não pule para a Fase 3 antes de validar o checklist da Fase 2.
+
+---
+
+## Lista de Checagem Rápida (Entrada → Pasta → Limpeza)
+
+Use esta tabela como resumo de bolso antes de rodar a auditoria. Todos os arquivos entram na pasta **`raw\`** do cliente/mês (`E:\Clientes\Neil Patel\Clientes\<Cliente>\<AAAA-MM>\raw\`):
+
+| # | Documento de Entrada (Onde Exportar) | Colunas Principais Exigidas | Arquivo & Pasta de Destino | Preparação e Limpeza Obrigatória |
+| :-: | :--- | :--- | :--- | :--- |
+| **1** | **Screaming Frog:** `Internal → HTML → Export` *(Obrigatório)* | `Address`, `Status Code`, `Indexability`, `Meta Robots 1`, `Canonical Link Element 1`, `Title 1`, `H1-1`, `Crawl Depth`, `Unique Inlinks` | `raw\internal_html.csv` | Salvar em **CSV UTF-8**; manter `https://` consistente (com ou sem `www` igual em todo o pacote). |
+| **2** | **Screaming Frog:** `Bulk Export → Links → All Inlinks` *(Obrigatório)* | `Source`, `Destination`, `Anchor`, `Link Position`, `Status Code`, `Follow` | `raw\all_inlinks.csv` | Garantir que `Link Position` veio preenchida (`Content`, `Navigation`, `Header`, `Footer`). |
+| **3** | **Screaming Frog:** `Content → Semantically Similar` *(Opcional)* | `Address`, `Closest Semantically Similar Address`, `Semantic Similarity Score` | `raw\semantically_similar.csv` | Exportar apenas se os embeddings do Spider estiverem habilitados; decimal com ponto (`.`). |
+| **4** | **Google Search Console:** `Desempenho → Páginas` *(Recomendado)* | `landing_url`, `impressions`, `clicks`, `avg_position`, `top_queries` | `raw\gsc_pages.csv` | Recorte **Top 100 Impressões ∪ Top 100 GA4 ∪ Money Pages**; mesma janela de datas do GA4; renomear cabeçalhos. |
+| **5** | **GA4:** `Engajamento → Páginas de destino` *(Recomendado)* | `landing_url`, `sessions`, `engaged_sessions`, `key_events`, `internal_link_clicks`, `bounce_rate` | `raw\ga4_landing_pages.csv` | **Remover `?utm_...`/`fbclid`/`gclid`**; converter `bounce_rate` para decimal (`34%` → `0.34`); usar `0` se não houver GTM. |
+| **6** | **GA4:** `Explorar → Forma Livre` *(ou BigQuery SQL)* *(Recomendado)* | `Page referrer`, `Page path and screen class`, `Views`, `Key events`, `Bounce rate` | `raw\navigation_transitions.csv` | Filtrar `Page referrer` **contém** o domínio do cliente (remove tráfego externo); limpar parâmetros de URL. |
+| **7** | **Planilha Interna (Negócio / E-E-A-T):** *(Opcional)* | `url`, `offer_name`, `segment`, `lead_value_brl`, `proof_inventory_count`, `author_name`, `author_credential`, `last_reviewed_at` | `raw\business_metadata.csv` | Preencher ao menos para *Money Pages*, cases e guias; remover `R$` de `lead_value_brl`; data `AAAA-MM-DD`. |
+| **8** | **CrUX / PageSpeed:** *(Opcional)* | `url`, `form_factor`, `lcp_p75_ms`, `inp_p75_ms`, `cls_p75` | `raw\crux_metrics.csv` | `lcp_p75_ms` e `inp_p75_ms` em milissegundos (ex.: `2400`, não `2.4s`); `cls_p75` com ponto (`0.08`). |
+| **9** | **HTMLs das Páginas Principais:** *(Opcional)* | Mapa JSON `{"https://...": "html_snapshots/pagina.html"}` | `raw\html_snapshots\*.html` + `raw\html_manifest.json` | Conferir JSON válido (sem vírgula após o último item e usando `/` no caminho); ativa auditoria `H1→H2→H3`, `ALT` e `JSON-LD`. |
+
+> **Conferência de 10 segundos:** `internal_html.csv` + `all_inlinks.csv` estão em `raw\`? Nomes tudo em minúsculas? Sem `.xlsx`? Sem `%` ou `,` em decimais? Então está pronto para rodar!
 
 ---
 
