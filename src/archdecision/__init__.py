@@ -3,5 +3,5 @@
 Autor: José SEO Ayres (maciotaseo@gmail.com | https://maciota.com.br)
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __author__ = "José SEO Ayres"

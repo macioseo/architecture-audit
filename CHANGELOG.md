@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] — 2026-12-15 (Etapa D)
+
+### Adicionado
+- **Segurança em Modelos Neurais (`retrieval/embeddings.py`, `retrieval/reranker.py`):** enforcement explícito de `trust_remote_code=False`, `use_safetensors=True` e suporte a `revision` pinado (commit SHA).
+- **Benchmark Comparativo de Modelos (`eval/model_benchmark.py` + `cli.py benchmark-models`):** compara múltiplos backends lado a lado na mesma amostra pt-BR e recomenda promoção apenas quando o ganho em `nDCG@10`/`Precision@5` justifica custo e latência.
+- **Adaptadores de Escala (`adapters/postgres_pgvector.py`, `adapters/bigquery_export.py`):**
+  - `PostgresPgvectorRepository` com busca exata `<=>` e SQL 100% parametrizado.
+  - `export_bigquery_ndjson` (`cli.py export-bigquery`) exportando `bq_pages`, `bq_edges`, `bq_behavior_url_period` e `bq_interventions` preservando grão `(landing_url, período)`.
+- **Testes:** `tests/test_v04_neural_guard_and_adapters.py` (**22 passed** no total).
+
 ## [0.3.0] — 2026-12-15 (Etapa C)
 
 ### Adicionado
