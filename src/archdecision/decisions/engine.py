@@ -260,12 +260,51 @@ class DecisionEngine:
         period_label = f"{src_beh.period_start} a {src_beh.period_end}" if src_beh else "sem dados comportamentais"
         model_version = f"emb:{self.retriever.embedding_provider.model_id}|rr:{self.retriever.reranker.model_id}"
 
+        # 7 campos canônicos da Decisão de Arquitetura Padronizada (ADR-0004)
+        page_region = f"{section.dom_zone} > {section.heading_path}"
+        if intervention_type == "fix_wrong_target_link":
+            observed_problem = (
+                f"O trecho em '{section.heading_path}' aponta para '{current_target_url}' ({current_link_issue})."
+            )
+            proposed_decision = "interligar"
+            discarded_alternative = (
+                "Apenas adicionar um segundo link mantendo o destino problemático atual — descartado porque preserva "
+                "ruído de rastreamento/navegação e divide o clique do leitor."
+            )
+        else:
+            observed_problem = (
+                f"O trecho em '{section.heading_path}' levanta uma necessidade respondida por '{target_page.url}', "
+                + (
+                    "mas o caminho só aparece em menu/footer sem contexto editorial."
+                    if edge_nav
+                    else "mas não existe link contextual conectando a origem a esse próximo passo."
+                )
+            )
+            proposed_decision = "interligar"
+            if cand.relation_type in {"explica", "compara", "comprova", "leva_ao_suporte"}:
+                discarded_alternative = (
+                    "Apontar diretamente para página comercial/orçamento ou manter sem link — descartado porque "
+                    "o trecho pede aprofundamento/prova/suporte antes de oferta comercial."
+                )
+            else:
+                discarded_alternative = (
+                    "Inserir apenas banner genérico no rodapé — descartado porque o sinal comercial já aparece no "
+                    "parágrafo e um link contextual preserva a continuidade de leitura."
+                )
+
         return InterventionRecord(
             intervention_id=_make_intervention_id(intervention_type, mode, section.section_uid, target_page.url),
             snapshot_id=self.snapshot_id,
             site_domain=self.site_domain,
+            document_id=source_page.document_id,
             intervention_type=intervention_type,  # type: ignore[arg-type]
             eligibility_mode=mode,
+            analyzed_unit="passage",
+            observed_problem=observed_problem,
+            proposed_decision=proposed_decision,
+            discarded_alternative=discarded_alternative,
+            page_region=page_region,
+            change_scope="pontual",
             source_url=source_page.url,
             source_template=source_page.template,
             source_role=source_page.page_role,
@@ -424,6 +463,17 @@ class DecisionEngine:
                         interventions.append(rec)
                         per_page_count[source_page.url] = per_page_count.get(source_page.url, 0) + 1
                         added_for_sec += 1
+
+        # Detecção de padrão recorrente por template: quando >= 3 URLs distintas do mesmo template
+        # apresentam o mesmo tipo de intervenção + relação, marca escopo 'template' (ADR-0004).
+        pattern_urls: dict[tuple[str, str, str], set[str]] = {}
+        for rec in interventions:
+            pkey = (rec.source_template, rec.intervention_type, rec.relation_type)
+            pattern_urls.setdefault(pkey, set()).add(rec.source_url)
+        for rec in interventions:
+            pkey = (rec.source_template, rec.intervention_type, rec.relation_type)
+            if len(pattern_urls[pkey]) >= 3:
+                rec.change_scope = "template"
 
         # Ordena por prioridade comercial (respeitando hard gate) e qualidade editorial
         tier_order = {"P1": 1, "P2": 2, "P3": 3, "HOLD": 4}

@@ -21,10 +21,13 @@ from pathlib import Path
 
 from archdecision.decisions.antigravity_bridge import export_evidence_pack, import_llm_annotations
 from archdecision.decisions.engine import DecisionEngine
+from archdecision.domain.models import DetectedCluster, DocumentRecord
+from archdecision.domain.taxonomy import suggest_concept_assignments
 from archdecision.eval.ablation import run_ablation_benchmark
 from archdecision.ingest.behavior import join_gsc_ga4_at_url_period
-from archdecision.ingest.pilot_generator import BASE_DOMAIN, generate_pilot_dataset
+from archdecision.ingest.pilot_generator import BASE_DOMAIN, build_pilot_taxonomy, generate_pilot_dataset
 from archdecision.ingest.screaming_frog import ingest_screaming_frog_export
+from archdecision.pipeline.audit_artifacts import build_architecture_map, export_audit_artifacts
 from archdecision.retrieval.embeddings import create_embedding_provider
 from archdecision.retrieval.hybrid import HybridNextStepRetriever
 from archdecision.retrieval.reranker import create_reranker
@@ -97,11 +100,34 @@ def run_seed_pilot(
         snapshot_id=snapshot_id,
         site_domain=BASE_DOMAIN,
         source_system="pilot_synthetic_screaming_frog",
-        extraction_version="v1.0",
+        extraction_version="v2.0",
         embedding_model_id=emb_provider.model_id,
         reranker_model_id=reranker.model_id,
-        notes="Piloto pt-BR com guias técnicos + páginas comerciais + armadilhas reais (301/404/canonical/noindex/glossários).",
+        notes="Piloto pt-BR v0.2 com identidade GOV.UK, taxonomia SKOS, 7 campos padronizados e 2 artefatos de auditoria.",
     )
+    docs = [
+        DocumentRecord(
+            document_id=p.document_id,
+            site_domain=BASE_DOMAIN,
+            canonical_url=p.canonical_url or p.url,
+            current_url=p.url,
+            presentation_role=p.presentation_role,
+            first_seen_snapshot=snapshot_id,
+            latest_snapshot=snapshot_id,
+            latest_content_hash=p.content_hash,
+            known_urls=[p.url],
+        )
+        for p in pages
+        if p.http_status == 200 and p.document_id
+    ]
+    ledger.upsert_documents(docs)
+
+    concepts, editorial_assignments = build_pilot_taxonomy(pages)
+    suggested_assignments = suggest_concept_assignments(pages, concepts)
+    ledger.upsert_taxonomy_concepts(concepts)
+    ledger.upsert_concept_assignments(editorial_assignments)
+    ledger.upsert_concept_assignments(suggested_assignments)
+
     labels_saved = ledger.upsert_labels(gen_info["labels"])
 
     sf_baseline = store.load_sf_baseline(snapshot_id)
@@ -134,6 +160,35 @@ def run_seed_pilot(
         json.dumps(three_maps, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
+    # Constrói clusters detectados separados da taxonomia controlada (ADR-0003)
+    detected_clusters = [
+        DetectedCluster(
+            cluster_id=c["cluster_id"],
+            label=c["cluster_id"].replace("cluster_", "").replace("_", " ").title(),
+            member_urls=[u["url"] for u in c["published_urls"]],
+            disagreement_notes=c["disagreements"],
+        )
+        for c in three_maps.get("clusters", [])
+    ]
+
+    arch_map = build_architecture_map(
+        snapshot_id=snapshot_id,
+        site_domain=BASE_DOMAIN,
+        pages=pages,
+        edges=edges,
+        behavior=behavior,
+        three_maps=three_maps,
+        concepts=concepts,
+        editorial_assignments=editorial_assignments,
+        suggested_assignments=suggested_assignments,
+        detected_clusters=detected_clusters,
+    )
+    artifact_paths = export_audit_artifacts(
+        output_dir=store.snapshot_dir(snapshot_id) / "artifacts",
+        arch_map=arch_map,
+        interventions=queue,
+    )
+
     split_proposal = propose_non_leaking_split(
         pages=pages,
         behavior_clicks_by_url={b.landing_url: b.gsc_clicks for b in behavior},
@@ -152,13 +207,17 @@ def run_seed_pilot(
     return {
         "snapshot_id": snapshot_id,
         "pages": len(pages),
+        "documents_registered": len(docs),
         "sections": len(sections),
         "edges": len(edges),
+        "taxonomy_concepts": len(concepts),
+        "taxonomy_disagreements": len(arch_map["taxonomy_vs_classification_vs_clusters"]["disagreements"]),
         "labels_saved": labels_saved,
         "interventions_generated": interventions_saved,
         "benchmark_run_id": bench_id,
         "benchmark_delta_vs_screaming_frog": bench["delta_vs_screaming_frog"],
         "experiment_clean": split_audit["is_clean_for_launch"],
+        "audit_artifacts": artifact_paths,
     }
 
 

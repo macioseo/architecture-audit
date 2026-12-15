@@ -69,8 +69,8 @@ def create_app(root_dir: str | Path = ".") -> FastAPI:
 
     app = FastAPI(
         title="ArchDecision — Motor de Decisões sobre Arquitetura Web",
-        version="0.1.0",
-        description="Fila revisável de intervenções verificáveis, rotulagem pt-BR, benchmark offline e governança editorial.",
+        version="0.2.0",
+        description="Fila revisável de intervenções verificáveis, taxonomia SKOS, mapa da arquitetura, rotulagem pt-BR e governança.",
     )
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
@@ -224,5 +224,25 @@ def create_app(root_dir: str | Path = ".") -> FastAPI:
     def trigger_llm_pack(status: str = Query("proposed")) -> dict[str, Any]:
         out_path = proc_dir / "llm_packs" / f"antigravity_pack_{status}.jsonl"
         return export_evidence_pack(ledger, out_path, status=status)
+
+    @app.get("/api/architecture-map")
+    def get_architecture_map() -> dict[str, Any]:
+        snapshots = ledger.list_snapshots()
+        if not snapshots:
+            return {"available": False}
+        snap_id = snapshots[0]["snapshot_id"]
+        p = store.snapshot_dir(snap_id) / "artifacts" / "architecture_map.json"
+        if not p.exists():
+            return {"available": False}
+        return {"available": True, **json.loads(p.read_text(encoding="utf-8"))}
+
+    @app.get("/api/taxonomy")
+    def get_taxonomy() -> dict[str, Any]:
+        return {
+            "concepts": ledger.list_taxonomy_concepts(),
+            "editorial_assignments": ledger.list_concept_assignments(source="editorial_approved"),
+            "model_suggestions": ledger.list_concept_assignments(source="model_suggested"),
+            "documents_count": len(ledger.list_documents()),
+        }
 
     return app
