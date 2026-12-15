@@ -47,10 +47,17 @@ class AnalyticalStore:
             d = s.model_dump()
             d["existing_links_json"] = json.dumps(d.pop("existing_links"), ensure_ascii=False)
             sections_rows.append(d)
-        sections_df = pd.DataFrame(sections_rows)
+        if sections_rows:
+            sections_df = pd.DataFrame(sections_rows)
+        else:
+            sec_cols = [c for c in SectionRecord.model_fields if c != "existing_links"] + ["existing_links_json"]
+            sections_df = pd.DataFrame(columns=sec_cols)
         sections_df.to_parquet(sdir / "sections.parquet", index=False)
 
-        edges_df = pd.DataFrame([e.model_dump() for e in edges])
+        if edges:
+            edges_df = pd.DataFrame([e.model_dump() for e in edges])
+        else:
+            edges_df = pd.DataFrame(columns=list(LinkEdgeRecord.model_fields.keys()))
         edges_df.to_parquet(sdir / "edges.parquet", index=False)
 
         if behavior:

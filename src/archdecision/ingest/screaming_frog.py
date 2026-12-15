@@ -16,6 +16,7 @@ import pandas as pd
 
 from archdecision.domain.identity import reconcile_document_id
 from archdecision.domain.models import PresentationRole
+from archdecision.ingest.html_snapshots import safe_read_html_text
 from archdecision.ingest.sections import (
     compute_section_uid,
     compute_text_hash,
@@ -124,11 +125,22 @@ def ingest_screaming_frog_export(
         for rec in biz_df.fillna("").to_dict(orient="records"):
             biz_map[str(rec.get("url", "")).strip()] = rec
 
-    # Manifest de HTML snapshots opcionais
+    # Manifest de HTML snapshots opcionais (com fallback normalizado http/https e sem www/trailing slash)
+    def _norm_manifest_key(raw_u: str) -> str:
+        from urllib.parse import urlparse
+
+        p = urlparse((raw_u or "").strip())
+        host = (p.netloc or "").lower().removeprefix("www.")
+        path = (p.path or "/").rstrip("/") or "/"
+        return f"{host}{path}"
+
     html_manifest: dict[str, str] = {}
+    html_manifest_norm: dict[str, str] = {}
     manifest_path = rdir / "html_manifest.json"
     if manifest_path.exists():
         html_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for m_url, m_rel in html_manifest.items():
+            html_manifest_norm.setdefault(_norm_manifest_key(m_url), m_rel)
 
     pages: list[PageRecord] = []
     sections: list[SectionRecord] = []
@@ -160,13 +172,18 @@ def ingest_screaming_frog_export(
         editorial_text = normalize_text(str(rec[col_text])) if col_text else ""
 
         # Se houver snapshot HTML, extrai seções reais preservando heading_path e links por zona DOM
-        if url in html_manifest:
-            html_file = rdir / html_manifest[url]
-            if html_file.exists():
+        snap_rel = html_manifest.get(url) or html_manifest_norm.get(_norm_manifest_key(url))
+        if snap_rel:
+            html_file = rdir / snap_rel
+            try:
+                html_text = safe_read_html_text(html_file)
+            except OSError:
+                html_text = ""
+            if html_text:
                 html_title, html_h1, page_sections, page_edges = extract_sections_from_html(
                     snapshot_id=snapshot_id,
                     url=url,
-                    html=html_file.read_text(encoding="utf-8"),
+                    html=html_text,
                 )
                 title = title or html_title
                 h1 = h1 or html_h1

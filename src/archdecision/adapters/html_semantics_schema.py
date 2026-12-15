@@ -21,6 +21,8 @@ from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
 
+from archdecision.ingest.html_snapshots import safe_read_html_text
+
 from archdecision.retrieval.lexical import fold_pt, tokenize_pt
 
 GENERIC_HEADINGS = {
@@ -268,9 +270,11 @@ def audit_html_snapshots_directory(raw_dir: str | Path) -> dict[str, Any]:
 
     for url, rel_path in manifest.items():
         html_file = rdir / rel_path
-        if not html_file.exists():
+        try:
+            html_text = safe_read_html_text(html_file)
+        except OSError:
             continue
-        rep = audit_single_html_document(url, html_file.read_text(encoding="utf-8"))
+        rep = audit_single_html_document(url, html_text)
         page_reports.append(rep)
         for t in rep["schema_types"]:
             schema_type_counts[t] += 1

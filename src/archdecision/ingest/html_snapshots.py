@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -27,6 +28,16 @@ from bs4 import BeautifulSoup
 from archdecision.domain.security import validate_safe_public_url
 
 MAX_HTML_BYTES = 5 * 1024 * 1024
+
+
+def safe_read_html_text(path: Path) -> str:
+    """Lê arquivo HTML com suporte a caminhos longos no Windows (`\\\\?\\`) e fallback UTF-8."""
+    target = path
+    if os.name == "nt":
+        resolved = str(path.resolve())
+        if len(resolved) >= 245 and not resolved.startswith("\\\\?\\"):
+            target = Path("\\\\?\\" + resolved)
+    return target.read_text(encoding="utf-8", errors="ignore")
 
 
 def _extract_url_from_html(html: str) -> str:
@@ -69,7 +80,11 @@ def build_html_manifest_from_dir(raw_dir: str | Path) -> dict[str, Any]:
     manifest: dict[str, str] = {}
     unmapped: list[str] = []
     for html_file in sorted(html_dir.glob("*.html")):
-        content = html_file.read_text(encoding="utf-8", errors="ignore")
+        try:
+            content = safe_read_html_text(html_file)
+        except OSError:
+            unmapped.append(html_file.name)
+            continue
         detected_url = _extract_url_from_html(content)
         if not detected_url:
             stem = html_file.stem.lower()

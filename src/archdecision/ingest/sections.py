@@ -18,7 +18,7 @@ from archdecision.schemas import LinkEdgeRecord, SectionRecord
 
 STRUCTURAL_TAGS = {"nav", "header", "footer", "aside"}
 BOILERPLATE_CLASS_PATTERNS = re.compile(
-    r"(nav|menu|footer|header|sidebar|aside|breadcrumb|cookie|related|share|widget)",
+    r"(nav|menu|footer|header|sidebar|aside|breadcrumb|cookie|related|share|widget-area|sidebar-widget)",
     re.IGNORECASE,
 )
 
