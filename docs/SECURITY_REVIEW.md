@@ -23,6 +23,7 @@
 | **Embeddings** | `huggingface/sentence-transformers`<br>`FlagOpen/FlagEmbedding` (BGE-M3)<br>`QwenLM/Qwen3-Embedding` | **Optional Extra (`dense`)** — intercambiáveis | Apache-2.0 / MIT · Python | **Crítico:** exigir pesos em **`safetensors`** (evitar desserialização `.bin` pickle de origem incerta); **nunca** habilitar `trust_remote_code=True` sem revisão e pinagem de commit SHA exato. |
 | **Clusters & Eval** | `MaartenGr/BERTopic`, `embeddings-benchmark/mteb` | **Optional Diagnostic / Metodologia** | MIT / Apache-2.0 | `BERTopic` escreve apenas em `detected_clusters` (nunca altera taxonomia controlada). `mteb` guia metodologia, mas o veredicto é sempre a amostra pt-BR dos clientes. |
 | **Jornada** | `posthog/posthog` | **Referência de Produto** | MIT / EE | Estudar modelagem de eventos/funis/experimentos; manter GA4 + BigQuery como instrumentação padrão do cliente. |
+| **SGQ / ISO 9000 & 9001** | `AliakseiT/dearauditor-qms-baseline`<br>`gerfru/qms-kit` | **Study-Only** (estrutura eQMS/CAPA) | Open-source (templates) | **Aviso legal e de segurança:** não existe repositório oficial gratuito com o texto integral das normas ISO 9000/9001 (documentos sob copyright ISO/ABNT). Nunca importar textos normativos copiados nem apps PoC de terceiros (`paraiso-lite`, `DjangoSGC`, `ISO9001-IA-AUDITOR`) em runtime. Adotar apenas os princípios públicos de SGQ (Controle de Informação Documentada Cl. 7.5, Critérios de Aceite, CAPA). |
 
 ---
 

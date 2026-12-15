@@ -1,7 +1,29 @@
 # Manual de Execução da Auditoria — Nível Júnior (Passo a Passo)
 
-**Autor:** José SEO Ayres (`maciotaseo@gmail.com` · [https://maciota.com.br](https://maciota.com.br))  
-**Sistema:** ArchDecision (`v0.8.0`)  
+## Controle de Informação Documentada (Ref. ISO 9001 Cláusula 7.5)
+
+| Campo | Valor |
+| :--- | :--- |
+| **Código do Documento** | `DOC-ARCH-MAN-001` |
+| **Versão do Manual** | `1.2.0` (compatível com **ArchDecision `v0.8.1`**) |
+| **Status** | `Aprovado` |
+| **Data da Versão** | `2026-12-15` |
+| **Autor** | José SEO Ayres (`maciotaseo@gmail.com` · [https://maciota.com.br](https://maciota.com.br)) |
+| **Aprovador / Responsável Técnico** | José SEO Ayres |
+| **Aplicabilidade** | Todas as auditorias alocadas em `E:\Clientes\Neil Patel\Clientes\<Cliente>\<AAAA-MM>\` |
+| **Ciclo de Revisão** | A cada nova release `MINOR`/`MAJOR` do ArchDecision ou trimestralmente |
+
+### Histórico de Revisões deste Manual
+
+| Versão | Data | Responsável | Alterações Realizadas |
+| :---: | :---: | :--- | :--- |
+| `1.0.0` | `2026-12-15` | José SEO Ayres | Versão inicial com cronograma, 9 fontes/CSVs, comandos CLI, Web UI e troubleshooting (`c6bc581`). |
+| `1.1.0` | `2026-12-15` | José SEO Ayres | Revisão sequencial: pré-teste de ambiente, formatação decimal/UTF-8, portões entre fases, aviso de terminal ocupado no `serve`, passo a passo GA4 Forma Livre, `html_manifest.json` e importação Google Docs/Jira (`b4bb4bd`). |
+| `1.1.1` | `2026-12-15` | José SEO Ayres | Adaptação de todos os caminhos e comandos para pasta isolada `E:\Clientes\Neil Patel\Clientes\<Cliente>\<AAAA-MM>\` (`init-audit`, `--client`, `--period`) (`8f8a29c`). |
+| `1.2.0` | `2026-12-15` | José SEO Ayres | Inclusão do Controle de Informação Documentada (Código, Versão, Status, Aprovador e Histórico de Revisões) conforme diretriz global ISO 9001 Cl. 7.5. |
+
+---
+
 **Para quem é este manual:** analista júnior executando uma auditoria completa de **Arquitetura da Informação, Linkagem Interna, Indexabilidade (= Entendimento pela Máquina) e Jornada de Conversão** do zero até a entrega final para o cliente.
 
 > **Regra de ouro antes de começar:** siga as fases **na ordem exata** (Fase 0 → Fase 6). Não pule para a Fase 3 antes de validar o checklist da Fase 2.
