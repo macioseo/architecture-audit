@@ -24,7 +24,9 @@ from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.shared import Inches, Pt, RGBColor
 from pptx import Presentation
+from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor as PptxRGB
+from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches as PptxInches
@@ -157,6 +159,63 @@ def build_google_docs_markdown(
         lines.append(
             f"- **Core Web Vitals (CrUX 28d):** {crux_aud.get('urls_with_crux', 0)} URLs · `poor`: **{crux_aud.get('poor_cwv_count', 0)}** · `needs_improvement`: **{crux_aud.get('needs_improvement_count', 0)}**"
         )
+
+    # Taxonomia, Pilares & Topic Clusters (Site, Money Pages e Blog)
+    tca = arch_map.get("taxonomy_and_clusters_analysis", {})
+    if tca:
+        stax = tca.get("site_taxonomy", {})
+        bcl = tca.get("blog_clusters", {})
+        lines.extend(
+            [
+                "",
+                "## 3B. Taxonomia, Categorias, Pilares & Topic Clusters",
+                f"- **Site como um Todo:** {stax.get('root_flat_pages', 0)} páginas na raiz plana (`/slug/`) · {stax.get('subdirectory_pages', 0)} em subdiretórios · {stax.get('cms_taxonomy_archives', 0)} arquivos CMS (`/categoria/`, `/autor/`, `/tag/`).",
+                f"- **Blog / Editorial:** {bcl.get('total_editorial_pages', 0)} páginas editoriais, sendo **{bcl.get('disconnected_satellites', 0)} satélites desconectados** sem link contextual para as Money Pages.",
+            ]
+        )
+        for p in stax.get("ponderation", []) + bcl.get("ponderation", []):
+            lines.append(f"- **Ponderação:** {p}")
+
+    # Breadcrumbs (Visuais vs JSON-LD BreadcrumbList por Modelo)
+    bc_models = html_aud.get("breadcrumbs_by_model", {})
+    if bc_models:
+        lines.extend(
+            [
+                "",
+                "## 3C. Auditoria de Breadcrumbs (Visuais no DOM × Dados Estruturados `BreadcrumbList`)",
+                "| Modelo | Páginas | Breadcrumb Visual | JSON-LD `BreadcrumbList` | Alinhados | Status |",
+                "| :--- | :---: | :---: | :---: | :---: | :--- |",
+            ]
+        )
+        for m_name in ("home", "categoria", "produto", "servico", "blogpost"):
+            info = bc_models.get(m_name, {})
+            lines.append(
+                f"| `{m_name}` | {info.get('pages_count', 0)} | {info.get('visual_present', 0)} | {info.get('schema_present', 0)} | {info.get('aligned_count', 0)} | {info.get('status', 'not_found_in_crawl')} |"
+            )
+
+    # Exemplos de Correção de Headings (1 página por modelo)
+    h_examples = html_aud.get("heading_fix_examples_by_model", {})
+    if h_examples or bc_models:
+        lines.extend(
+            [
+                "",
+                "## 3D. Exemplos de Correção de Headings (`H1 → H2 → H3`) por Modelo de Página",
+            ]
+        )
+        for m_name in ("home", "categoria", "produto", "servico", "blogpost"):
+            ex = h_examples.get(m_name)
+            if not ex:
+                lines.append(f"### Modelo `{m_name}`\n- *Não identificado neste crawl (0 URLs do modelo).*")
+                continue
+            cur = " | ".join(ex.get("current_headings", [])[:6]) or "Sem headings extraídos"
+            rec = " | ".join(ex.get("recommended_headings", [])[:6])
+            lines.extend(
+                [
+                    f"### Modelo `{m_name}` — `{ex['url']}`",
+                    f"- **Antes (HTML atual):** `{cur}`",
+                    f"- **Depois (Recomendado `H1 → H2 → H3`):** `{rec}`",
+                ]
+            )
 
     lines.extend(
         [
@@ -366,6 +425,48 @@ def write_executive_docx(
             bold_prefix="Diagnóstico Semântico: ",
         )
 
+    bc_models = html_aud.get("breadcrumbs_by_model", {})
+    if bc_models:
+        _add_styled_heading(doc, "4B. Breadcrumbs (Visuais × JSON-LD) & Correções de Headings por Modelo", level=2)
+        bc_rows = [
+            [
+                m_name,
+                bc_models.get(m_name, {}).get("pages_count", 0),
+                bc_models.get(m_name, {}).get("visual_present", 0),
+                bc_models.get(m_name, {}).get("schema_present", 0),
+                bc_models.get(m_name, {}).get("aligned_count", 0),
+                bc_models.get(m_name, {}).get("status", "not_found_in_crawl"),
+            ]
+            for m_name in ("home", "categoria", "produto", "servico", "blogpost")
+        ]
+        _add_styled_table(
+            doc,
+            ["Modelo", "Páginas", "Visual (DOM)", "JSON-LD", "Alinhados", "Status"],
+            bc_rows,
+        )
+
+    h_examples = html_aud.get("heading_fix_examples_by_model", {})
+    if h_examples:
+        ex_rows = []
+        for m_name in ("home", "categoria", "produto", "servico", "blogpost"):
+            ex = h_examples.get(m_name)
+            if not ex:
+                ex_rows.append([m_name, "—", "Não identificado neste crawl", "—"])
+            else:
+                ex_rows.append(
+                    [
+                        m_name,
+                        ex["url"].replace(f"https://{arch_map['site_domain']}", "").replace(f"http://{arch_map['site_domain']}", "") or "/",
+                        " | ".join(ex.get("current_headings", [])[:4]),
+                        " | ".join(ex.get("recommended_headings", [])[:4]),
+                    ]
+                )
+        _add_styled_table(
+            doc,
+            ["Modelo", "URL Exemplo", "Headings Atuais (Antes)", "Headings Recomendados (Depois)"],
+            ex_rows,
+        )
+
     _add_styled_heading(doc, "5. Próximos Passos & Backlog Priorizado", level=1)
     int_rows = [
         [
@@ -413,6 +514,7 @@ def build_implementation_guide_markdown(
         "- Aplicar `noindex,follow` + canonical para o hub pai nas facetas sem demanda orgânica.",
         "- Incluir `JSON-LD` (`Article`, `Person`, `Organization`, `BreadcrumbList`, `Service`/`Product`) refletindo apenas autoria e datas visíveis na página.",
         "- Garantir botões e CTAs primários com altura mínima de `44px` e `<a>` rastreáveis com `href` real (nunca `<span onclick>` ou `href='#'`).",
+        "- Implementar **breadcrumbs visuais (`<nav aria-label='breadcrumb'>`) espelhados com `BreadcrumbList` em JSON-LD** em categorias, produtos, serviços e blogposts.",
         "",
         "## 2. Checklist para Conteúdo / Editorial",
         "- Revisar a árvore `H1 → H2 → H3`: cada `H2` deve detalhar o `H1`, e cada `H3` deve especificar o seu `H2` (substituir títulos genéricos como *Introdução* ou *Saiba mais*).",
@@ -596,6 +698,28 @@ def build_jira_tickets(
                 acceptance=["JSON-LD válido sem erros de sintaxe e author_visible_match=true."],
             )
 
+    # 4B) Lacunas de Breadcrumbs (Visual vs JSON-LD) por modelo
+    bc_models = html_aud.get("breadcrumbs_by_model", {})
+    bc_gaps = [m for m, info in bc_models.items() if m != "home" and info.get("status") == "visual_or_schema_gap"]
+    if bc_gaps:
+        _add_ticket(
+            summary=f"[Breadcrumbs] Alinhar breadcrumb visual e JSON-LD BreadcrumbList nos modelos: {', '.join(bc_gaps)}",
+            priority="High",
+            issue_type="Task",
+            component="Template / Schema.org",
+            labels=["breadcrumbs", "json-ld", "navigation"],
+            context="Modelos de página possuem divergência entre breadcrumb visual renderizado no HTML e dados estruturados BreadcrumbList.",
+            evidence="; ".join(
+                f"{m}: {bc_models[m]['visual_present']}/{bc_models[m]['pages_count']} visuais, {bc_models[m]['schema_present']}/{bc_models[m]['pages_count']} JSON-LD"
+                for m in bc_gaps
+            ),
+            action="Renderizar <nav aria-label='breadcrumb'> visível refletindo a taxonomia oficial e espelhar os mesmos níveis em BreadcrumbList JSON-LD.",
+            discarded="Manter apenas BreadcrumbList oculto no JSON-LD sem trilha visual — descartado por prejudicar orientação do usuário e consistência.",
+            acceptance=[
+                "100% das páginas de categoria, produto, serviço e blogpost com breadcrumb visual e JSON-LD alinhados.",
+            ],
+        )
+
     # 5) Dependência JS, Ergonomia Fitts/ARIA e CrUX
     ux_aud = arch_map.get("template_render_and_ux", {})
     if ux_aud.get("available") and (
@@ -770,6 +894,84 @@ def _add_template_header(slide: Any, title: str, subtitle: str, brand: str = "AR
     _add_textbox(slide, 0.7, 1.55, 11.8, 0.45, subtitle, font_size=15, bold=True, color_hex=HEX_INK)
 
 
+def _add_kpi_card(
+    slide: Any,
+    left: float,
+    top: float,
+    width: float,
+    height: float,
+    value: str,
+    label: str,
+    accent_hex: str = HEX_ORANGE,
+) -> None:
+    card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, PptxInches(left), PptxInches(top), PptxInches(width), PptxInches(height))
+    card.fill.solid()
+    card.fill.fore_color.rgb = _rgb_pptx(HEX_SUBTLE_BG)
+    card.line.color.rgb = _rgb_pptx(HEX_LIGHT_GRAY)
+
+    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, PptxInches(left + 0.12), PptxInches(top + 0.1), PptxInches(width - 0.24), PptxInches(0.08))
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = _rgb_pptx(accent_hex)
+    bar.line.fill.background()
+
+    _add_textbox(slide, left + 0.12, top + 0.24, width - 0.24, 0.55, value, font_size=26, bold=True, color_hex=accent_hex, align=PP_ALIGN.CENTER)
+    _add_textbox(slide, left + 0.12, top + 0.82, width - 0.24, height - 0.9, label, font_size=11, bold=False, color_hex=HEX_INK, align=PP_ALIGN.CENTER)
+
+
+def _add_native_chart(
+    slide: Any,
+    left: float,
+    top: float,
+    width: float,
+    height: float,
+    categories: list[str],
+    series_list: list[tuple[str, list[float], str]],
+    chart_type: Any = XL_CHART_TYPE.COLUMN_CLUSTERED,
+    title: str = "",
+) -> None:
+    chart_data = CategoryChartData()
+    chart_data.categories = categories or ["Sem dados"]
+    for s_name, vals, _ in series_list:
+        chart_data.add_series(s_name, vals or [0])
+
+    graphic_frame = slide.shapes.add_chart(
+        chart_type, PptxInches(left), PptxInches(top), PptxInches(width), PptxInches(height), chart_data
+    )
+    chart = graphic_frame.chart
+    chart.has_legend = len(series_list) > 1
+    if chart.has_legend:
+        chart.legend.position = XL_LEGEND_POSITION.BOTTOM
+        chart.legend.font.size = PptxPt(10)
+    if title:
+        chart.has_title = True
+        chart.chart_title.text_frame.text = title
+        chart.chart_title.text_frame.paragraphs[0].font.size = PptxPt(12)
+        chart.chart_title.text_frame.paragraphs[0].font.bold = True
+    for idx, (_, _, col_hex) in enumerate(series_list):
+        if idx < len(chart.series):
+            chart.series[idx].format.fill.solid()
+            chart.series[idx].format.fill.fore_color.rgb = _rgb_pptx(col_hex)
+
+
+def _add_flow_node(
+    slide: Any,
+    left: float,
+    top: float,
+    width: float,
+    height: float,
+    title: str,
+    subtitle: str,
+    bg_hex: str,
+    fg_hex: str = "FFFFFF",
+) -> None:
+    box = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, PptxInches(left), PptxInches(top), PptxInches(width), PptxInches(height))
+    box.fill.solid()
+    box.fill.fore_color.rgb = _rgb_pptx(bg_hex)
+    box.line.fill.background()
+    _add_textbox(slide, left + 0.12, top + 0.14, width - 0.24, 0.4, title, font_size=14, bold=True, color_hex=fg_hex, align=PP_ALIGN.CENTER)
+    _add_textbox(slide, left + 0.12, top + 0.56, width - 0.24, height - 0.65, subtitle, font_size=11, color_hex=fg_hex, align=PP_ALIGN.CENTER)
+
+
 def _add_divider_slide(prs: Presentation, active_step: int, subtitle: str) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _set_slide_bg(slide, HEX_DARK)
@@ -889,34 +1091,40 @@ def write_executive_pptx(
     # Slide 3 — Divisor 1: ESTRUTURA
     _add_divider_slide(prs, 1, "Criar confiança, clareza de negócio e engajamento através de SEO, UX e dados.")
 
-    # Slide 4 — Arquitetura do Site & URLs de Valor (Money Pages)
+    # Slide 4 — Arquitetura do Site & URLs de Valor (Money Pages) — Visual KPIs + Gráfico
     s4 = prs.slides.add_slide(blank)
     _set_slide_bg(s4, "FFFFFF")
     _add_template_header(
         s4,
         "Arquitetura do Site & URLs de Valor",
-        f"Money Pages devem receber peso arquitetural igual ou superior à Home ({mp.get('home_benchmark_total_inlinks', 0)} inlinks de referência).",
+        f"Money Pages devem receber peso arquitetural >= Home ({mp.get('home_benchmark_total_inlinks', 0)} inlinks de referência).",
     )
+    _add_kpi_card(s4, 0.7, 2.2, 2.75, 1.45, str(s["total_urls_200"]), "URLs HTTP 200", HEX_DARK)
+    _add_kpi_card(s4, 3.65, 2.2, 2.75, 1.45, str(mp.get("money_pages_count", 0)), "Money Pages", HEX_ORANGE)
+    _add_kpi_card(s4, 0.7, 3.85, 2.75, 1.45, str(mp.get("critical_gaps_count", 0)), "Lacunas Críticas", "DC2626" if mp.get("critical_gaps_count", 0) else HEX_GREEN)
+    _add_kpi_card(s4, 3.65, 3.85, 2.75, 1.45, str(len(jira_tickets)), "Tickets Jira", HEX_BLUE)
     _add_textbox(
-        s4, 0.7, 2.2, 5.8, 4.5,
-        f"• URLs HTTP 200 auditadas: {s['total_urls_200']} (não-200: {s['non_200_urls']})\n"
-        f"• URLs de Valor avaliadas: {mp.get('money_pages_count', 0)}\n"
-        f"• Money Pages com lacuna crítica: {mp.get('critical_gaps_count', 0)}\n"
-        f"• Estratégicas sem link editorial: {s['strategic_pages_without_editorial_links']}\n"
-        f"• Backlog completo mapeado: {len(jira_tickets)} tickets Jira",
-        font_size=15, color_hex=HEX_INK,
+        s4, 0.7, 5.5, 5.7, 1.1,
+        "Detalhamento completo de URLs e critérios técnicos no relatório DOCX/MD.",
+        font_size=11, color_hex=HEX_MUTED,
     )
-    mp_preview = "\n".join(
-        f"• {it['url'].replace('https://' + domain, '')} | prof={it.get('click_depth', '—')} | ed={it.get('editorial_inlinks', 0)} -> {it.get('verdict', '')}"
-        for it in mp.get("items", [])[:6]
-    ) or "Nenhuma URL de valor declarada."
-    box4 = s4.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, PptxInches(6.7), PptxInches(2.2), PptxInches(5.9), PptxInches(4.4))
-    box4.fill.solid()
-    box4.fill.fore_color.rgb = _rgb_pptx(HEX_SUBTLE_BG)
-    box4.line.color.rgb = _rgb_pptx(HEX_LIGHT_GRAY)
-    _add_textbox(s4, 6.9, 2.4, 5.5, 4.0, "Diagnóstico das URLs de Valor:\n\n" + mp_preview, font_size=13, color_hex=HEX_INK)
 
-    # Slide 5 — Anatomia & Saúde das URLs e Facetas
+    mp_items = mp.get("items", [])[:5]
+    mp_cats = [it["url"].replace("https://" + domain, "").replace("http://" + domain, "") or "/" for it in mp_items] or ["Home"]
+    mp_ed_vals = [float(it.get("editorial_inlinks", 0)) for it in mp_items] or [0.0]
+    mp_tot_vals = [float(it.get("total_inlinks", 0)) for it in mp_items] or [0.0]
+    _add_native_chart(
+        s4, 6.7, 2.2, 5.9, 4.5,
+        categories=mp_cats,
+        series_list=[
+            ("Links Editoriais", mp_ed_vals, HEX_ORANGE),
+            ("Links Totais (incl. Menu/Footer)", mp_tot_vals, HEX_DARK),
+        ],
+        chart_type=XL_CHART_TYPE.BAR_CLUSTERED,
+        title="Peso das Money Pages: Editoriais vs Totais",
+    )
+
+    # Slide 5 — Anatomia & Saúde das URLs e Facetas (Visual + Gráfico)
     s5 = prs.slides.add_slide(blank)
     _set_slide_bg(s5, "FFFFFF")
     _add_template_header(s5, "Anatomia & Saúde das URLs", "Transmitir a informação de forma hierárquica, limpa e sem desperdício de rastreamento.")
@@ -928,8 +1136,8 @@ def write_executive_pptx(
     ]
     cur_x = 0.8
     for txt_seg, lbl_seg, col_seg, w_seg in url_parts:
-        _add_textbox(s5, cur_x, 2.35, w_seg, 0.5, txt_seg, font_size=18, bold=True, color_hex=col_seg)
-        pill = s5.shapes.add_shape(MSO_SHAPE.RECTANGLE, PptxInches(cur_x), PptxInches(2.95), PptxInches(w_seg - 0.15), PptxInches(0.45))
+        _add_textbox(s5, cur_x, 2.25, w_seg, 0.45, txt_seg, font_size=17, bold=True, color_hex=col_seg)
+        pill = s5.shapes.add_shape(MSO_SHAPE.RECTANGLE, PptxInches(cur_x), PptxInches(2.75), PptxInches(w_seg - 0.15), PptxInches(0.4))
         pill.fill.solid()
         pill.fill.fore_color.rgb = _rgb_pptx(col_seg)
         pill.line.fill.background()
@@ -943,41 +1151,50 @@ def write_executive_pptx(
         rp.font.color.rgb = _rgb_pptx("FFFFFF")
         cur_x += w_seg
 
-    _add_textbox(
-        s5, 0.8, 3.85, 11.5, 2.8,
-        f"Achados no snapshot atual:\n"
-        f"• Links internos apontando para 3xx/4xx: {url_aud.get('redirect_or_broken_inlinks_count', 0)}\n"
-        f"• Cadeias de redirecionamento (>= 2 saltos): {url_aud.get('redirect_chains_count', 0)}\n"
-        f"• Facetas indexáveis sem demanda orgânica (crawl waste): {url_aud.get('facet_indexable_waste_count', 0)}\n"
-        f"• URLs com letras maiúsculas: {url_aud.get('uppercase_urls_count', 0)} · Inconsistências de barra final: {len(url_aud.get('trailing_slash_inconsistencies', []))}",
-        font_size=15, color_hex=HEX_INK,
+    _add_native_chart(
+        s5, 0.8, 3.4, 11.7, 3.4,
+        categories=["Links 3xx/4xx", "Facetas Crawl Waste", "URLs Maiúsculas", "Cadeias 3xx", "Barra Final"],
+        series_list=[(
+            "Ocorrências",
+            [
+                float(url_aud.get("redirect_or_broken_inlinks_count", 0)),
+                float(url_aud.get("facet_indexable_waste_count", 0)),
+                float(url_aud.get("uppercase_urls_count", 0)),
+                float(url_aud.get("redirect_chains_count", 0)),
+                float(len(url_aud.get("trailing_slash_inconsistencies", []))),
+            ],
+            HEX_ORANGE,
+        )],
+        chart_type=XL_CHART_TYPE.COLUMN_CLUSTERED,
+        title="Saúde e Higiene de URLs no Crawl",
     )
 
-    # Slide 6 — Estrutura de Página (H1 -> H2 -> H3 & Imagens)
+    # Slide 6 — Estrutura de Página (H1 -> H2 -> H3 & Imagens) — Gráfico + Diagrama Visual
     s6 = prs.slides.add_slide(blank)
     _set_slide_bg(s6, "FFFFFF")
-    _add_template_header(s6, "Estrutura de Página", "H1 define o tema geral, cada H2 detalha o H1, cada H3 especifica seu H2; imagens reforçam o contexto.")
-    _add_textbox(
-        s6, 0.8, 2.3, 5.5, 4.3,
-        "Problemas detectados:\n\n"
-        f"• Saltos na hierarquia de headings: {html_aud.get('pages_with_heading_skips', 0)} página(s)\n"
-        f"• Headings genéricos sem vínculo com pai: {html_aud.get('pages_with_weak_headings', 0)} página(s)\n"
-        f"• Páginas com falha em ALT/filename de imagem: {html_aud.get('pages_with_image_context_issues', 0)} página(s)\n"
-        f"• Links não rastreáveis (# / javascript: / onclick): {html_aud.get('pages_with_uncrawlable_links', 0)} página(s)",
-        font_size=15, color_hex=HEX_INK,
+    _add_template_header(s6, "Estrutura de Página (H1 → H2 → H3)", "Hierarquia visual e semântica para entendimento inequívoco pela máquina.")
+    _add_native_chart(
+        s6, 0.7, 2.25, 6.2, 4.4,
+        categories=["Saltos H1→H3", "Headings Genéricos", "Imagens ALT/File", "Links #/JS"],
+        series_list=[(
+            "Páginas afetadas",
+            [
+                float(html_aud.get("pages_with_heading_skips", 0)),
+                float(html_aud.get("pages_with_weak_headings", 0)),
+                float(html_aud.get("pages_with_image_context_issues", 0)),
+                float(html_aud.get("pages_with_uncrawlable_links", 0)),
+            ],
+            HEX_ORANGE,
+        )],
+        chart_type=XL_CHART_TYPE.COLUMN_CLUSTERED,
+        title="Lacunas Semânticas nos Templates HTML",
     )
-    _add_textbox(
-        s6, 6.8, 2.3, 5.6, 4.3,
-        "Estrutura recomendada por template:\n\n"
-        "H1  Tema central inequívoco da página\n"
-        "  H2  Subtema que desdobra o H1\n"
-        "    H3  Especificação técnica do H2\n"
-        "  IMG  Arquivo descritivo (.webp) + ALT contextual\n\n"
-        "Remover tags H2/H5 de widgets, menus ou carrinho.",
-        font_size=15, color_hex=HEX_DARK,
-    )
+    _add_flow_node(s6, 7.2, 2.35, 5.3, 0.9, "H1 — Tema Central da Página", "Único por página; define o assunto principal", HEX_ORANGE)
+    _add_flow_node(s6, 7.6, 3.4, 4.9, 0.9, "H2 — Subtemas que Desdobram o H1", "Responde às dúvidas-chave do tópico", HEX_DARK)
+    _add_flow_node(s6, 8.0, 4.45, 4.5, 0.9, "H3 — Especificações do H2", "Sem saltos H1→H3 nem tags em widgets", HEX_BLUE)
+    _add_flow_node(s6, 7.2, 5.55, 5.3, 0.85, "IMG — slug-descritivo.webp + ALT contextual", "Exemplos Antes/Depois no DOCX e MD", HEX_GREEN)
 
-    # Slide 6B — Taxonomia, Categorias & Estrutura do Site como um Todo
+    # Slide 6B — Taxonomia, Categorias & Estrutura do Site como um Todo (Gráfico + Cards)
     tca = arch_map.get("taxonomy_and_clusters_analysis", {})
     site_tax = tca.get("site_taxonomy", {})
     mp_cl = tca.get("money_pages_clusters", {})
@@ -988,85 +1205,113 @@ def write_executive_pptx(
     _add_template_header(
         s_tax,
         "Taxonomia & Categorias (Site)",
-        "Separação entre hierarquia de URLs, arquivos de categoria/autor do CMS e clusters editoriais.",
+        "Distribuição estrutural entre raiz plana, subdiretórios, arquivos CMS (/categoria/) e idiomas.",
     )
-    top_dirs_txt = "\n".join(
-        f"  • {d['prefix']}: {d['count']} página(s)" for d in site_tax.get("top_directories", [])[:5]
-    ) or "  • Sem distribuição de diretórios calculada."
-    lang_txt = ", ".join(f"/{k}/ ({v})" for k, v in site_tax.get("multilingual_counts", {}).items()) or "único idioma"
-    _add_textbox(
-        s_tax, 0.8, 2.25, 5.6, 4.5,
-        "Raio-X estrutural do site (HTTP 200):\n\n"
-        f"• Páginas na raiz plana (/slug/): {site_tax.get('root_flat_pages', 0)} · Subdiretórios: {site_tax.get('subdirectory_pages', 0)}\n"
-        f"• Arquivos de taxonomia CMS (/categoria/, /autor/, /tag/): {site_tax.get('cms_taxonomy_archives', 0)}\n"
-        f"• Idiomas detectados: {lang_txt}\n\n"
-        f"Principais diretórios:\n{top_dirs_txt}",
-        font_size=13, color_hex=HEX_INK,
+    top_dirs = site_tax.get("top_directories", [])[:6]
+    _add_native_chart(
+        s_tax, 0.7, 2.25, 6.3, 4.4,
+        categories=[d["prefix"] for d in top_dirs] or ["Sem dados"],
+        series_list=[("Páginas HTTP 200", [float(d["count"]) for d in top_dirs] or [0.0], HEX_DARK)],
+        chart_type=XL_CHART_TYPE.BAR_CLUSTERED,
+        title="Distribuição de URLs por Diretório / Camada",
     )
-    site_pond_txt = "\n\n".join(f"• {p}" for p in site_tax.get("ponderation", [])[:3]) or "• Definir taxonomia editorial SKOS."
+    _add_kpi_card(s_tax, 7.3, 2.25, 2.5, 1.45, str(site_tax.get("root_flat_pages", 0)), "Raiz Plana (/slug/)", HEX_ORANGE)
+    _add_kpi_card(s_tax, 10.0, 2.25, 2.5, 1.45, str(site_tax.get("cms_taxonomy_archives", 0)), "Arquivos CMS", HEX_DARK)
+    site_pond_short = "\n".join(f"• {p[:115]}..." if len(p) > 115 else f"• {p}" for p in site_tax.get("ponderation", [])[:3])
     _add_textbox(
-        s_tax, 6.7, 2.25, 5.8, 4.5,
-        "Ponderação & Recomendações:\n\n" + site_pond_txt,
-        font_size=13, color_hex=HEX_DARK,
+        s_tax, 7.3, 3.95, 5.2, 2.8,
+        "Ponderação & Diretriz:\n\n" + (site_pond_short or "• Curar categorias estratégicas como Hubs."),
+        font_size=12, color_hex=HEX_INK,
     )
 
-    # Slide 6C — Pilares & Topic Clusters das Páginas de Dinheiro (Money Pages)
+    # Slide 6C — Pilares & Topic Clusters das Money Pages (Diagrama Visual + Cards)
     s_mpc = prs.slides.add_slide(blank)
     _set_slide_bg(s_mpc, "FFFFFF")
     _add_template_header(
         s_mpc,
         "Pilares & Money Pages",
-        "Como os clusters temáticos e hubs intermediários devem alimentar as páginas de conversão.",
+        "Fluxo visual recomendado: Artigos Satélites alimentam Hubs, que concentram autoridade nas Money Pages.",
     )
+    _add_flow_node(s_mpc, 0.7, 2.35, 3.4, 1.65, "1. Artigos Satélites", "Dúvidas específicas e atos/guias do blog\n(Links contextuais no corpo)", HEX_BLUE)
+    _add_textbox(s_mpc, 4.15, 2.85, 0.6, 0.6, "→", font_size=28, bold=True, color_hex=HEX_ORANGE, align=PP_ALIGN.CENTER)
+    _add_flow_node(s_mpc, 4.8, 2.35, 3.4, 1.65, "2. Hubs & Categorias", "Páginas pilares curadas (/categoria/ ou /hub/)\n(Organizam o cluster temático)", HEX_DARK)
+    _add_textbox(s_mpc, 8.25, 2.85, 0.6, 0.6, "→", font_size=28, bold=True, color_hex=HEX_ORANGE, align=PP_ALIGN.CENTER)
+    _add_flow_node(s_mpc, 8.9, 2.35, 3.6, 1.65, "3. Money Pages", "Serviços / Produtos / Conversão\n(Âncoras comerciais explícitas)", HEX_ORANGE)
+
     inbound_counts: dict[str, int] = {}
     for it in interventions:
         t_clean = it.target_url.split("?")[0].rstrip("/").lower()
         inbound_counts[t_clean] = inbound_counts.get(t_clean, 0) + 1
-    mp_lines: list[str] = []
-    for row in mp_cl.get("pages", [])[:5]:
+    mp_pages = mp_cl.get("pages", [])[:3]
+    for idx, row in enumerate(mp_pages):
         ukey = row.get("url_key", "")
         opp = sum(v for k, v in inbound_counts.items() if ukey and ukey in k) or row.get("contextual_opportunities", 0)
-        mp_lines.append(
-            f"• {ukey}\n  Links editoriais: {row.get('editorial_inlinks', 0)} · Menu/Footer: {row.get('global_inlinks', 0)} · Oportunidades detectadas: {opp}"
+        short_slug = "/" + ukey.split("/", 1)[1] if "/" in ukey else ukey
+        _add_kpi_card(
+            s_mpc,
+            0.7 + idx * 4.0,
+            4.4,
+            3.75,
+            2.1,
+            f"{row.get('editorial_inlinks', 0)} ed. / {opp} op.",
+            f"{short_slug}\n(Menu/Footer: {row.get('global_inlinks', 0)})",
+            HEX_ORANGE,
         )
-    _add_textbox(
-        s_mpc, 0.8, 2.25, 6.2, 4.5,
-        "Estado dos Pilares Comerciais:\n\n" + ("\n\n".join(mp_lines) or "• Nenhuma Money Page declarada."),
-        font_size=13, color_hex=HEX_INK,
-    )
-    mp_pond_txt = "\n\n".join(f"• {p}" for p in mp_cl.get("ponderation", [])[:3])
-    _add_textbox(
-        s_mpc, 7.2, 2.25, 5.3, 4.5,
-        "Estratégia de Pilarização:\n\n"
-        f"{mp_pond_txt}\n\n"
-        "• Fluxo recomendado: Artigo Satélite → Hub Temático (/categoria/ ou guia pilar) → Money Page.",
-        font_size=13, color_hex=HEX_DARK,
-    )
 
-    # Slide 6D — Topic Clusters do Blog & Conteúdo Editorial
+    # Slide 6D — Topic Clusters do Blog (Gráfico Conectados vs Desconectados)
     s_blog = prs.slides.add_slide(blank)
     _set_slide_bg(s_blog, "FFFFFF")
     _add_template_header(
         s_blog,
         "Topic Clusters do Blog",
-        "Mapeamento dos macrotemas editoriais, artigos satélites desconectados e plano de interligação.",
+        "Proporção de conteúdos conectados às Money Pages vs satélites desconectados por macrotema.",
     )
-    cl_lines = "\n".join(
-        f"• {c['cluster_topic']}: {c['pages_count']} pág(s) ({c['disconnected_satellites']} sem link p/ Money Pages)"
-        for c in blog_cl.get("top_clusters", [])[:6]
-    ) or "• Sem clusters editoriais detectados."
-    _add_textbox(
-        s_blog, 0.8, 2.25, 6.0, 4.5,
-        f"Total editorial analisado: {blog_cl.get('total_editorial_pages', 0)} páginas "
-        f"({blog_cl.get('disconnected_satellites', 0)} satélites desconectados)\n\n"
-        f"Principais Topic Clusters:\n{cl_lines}",
-        font_size=13, color_hex=HEX_INK,
+    top_cl = blog_cl.get("top_clusters", [])[:6]
+    _add_native_chart(
+        s_blog, 0.7, 2.25, 7.6, 4.5,
+        categories=[c["cluster_topic"] for c in top_cl] or ["geral"],
+        series_list=[
+            ("Conectados a Money Pages", [float(c["linking_to_money_pages"]) for c in top_cl] or [0.0], HEX_GREEN),
+            ("Satélites Desconectados", [float(c["disconnected_satellites"]) for c in top_cl] or [0.0], HEX_ORANGE),
+        ],
+        chart_type=XL_CHART_TYPE.BAR_STACKED,
+        title="Satélites Conectados vs Desconectados por Cluster",
     )
-    blog_pond_txt = "\n\n".join(f"• {p}" for p in blog_cl.get("ponderation", [])[:3])
+    _add_kpi_card(s_blog, 8.6, 2.25, 3.9, 1.55, f"{blog_cl.get('disconnected_ratio', 0):.0%}", "Satélites sem link p/ Money Pages", HEX_ORANGE)
     _add_textbox(
-        s_blog, 7.0, 2.25, 5.5, 4.5,
-        "Ponderação & Plano Editorial:\n\n" + blog_pond_txt,
-        font_size=13, color_hex=HEX_DARK,
+        s_blog, 8.6, 4.05, 3.9, 2.7,
+        f"Total editorial: {blog_cl.get('total_editorial_pages', 0)} páginas\n\n"
+        "• Conectar artigos informacionais de alta demanda às Money Pages.\n"
+        "• Curar hubs temáticos e consolidar sobreposições.",
+        font_size=12, color_hex=HEX_DARK,
+    )
+
+    # Slide 6E — Breadcrumbs (Visuais vs JSON-LD BreadcrumbList por Modelo)
+    s_bc = prs.slides.add_slide(blank)
+    _set_slide_bg(s_bc, "FFFFFF")
+    _add_template_header(
+        s_bc,
+        "Breadcrumbs: Visual × JSON-LD",
+        "Consistência da trilha hierárquica na tela e nos dados estruturados por modelo de página.",
+    )
+    bc_models = html_aud.get("breadcrumbs_by_model", {})
+    bc_labels = ["home", "categoria", "produto", "servico", "blogpost"]
+    _add_native_chart(
+        s_bc, 0.7, 2.25, 7.4, 4.5,
+        categories=bc_labels,
+        series_list=[
+            ("Breadcrumb Visual (DOM)", [float(bc_models.get(m, {}).get("visual_present", 0)) for m in bc_labels], HEX_BLUE),
+            ("JSON-LD BreadcrumbList", [float(bc_models.get(m, {}).get("schema_present", 0)) for m in bc_labels], HEX_DARK),
+        ],
+        chart_type=XL_CHART_TYPE.COLUMN_CLUSTERED,
+        title="Cobertura de Breadcrumbs por Modelo",
+    )
+    _add_flow_node(s_bc, 8.4, 2.35, 4.1, 1.35, "Trilha Visual Recomendada", "Home  ›  Serviços  ›  Certificação ANATEL\n(ou Home › Categoria › Produto/Post)", HEX_DARK)
+    _add_flow_node(s_bc, 8.4, 4.0, 4.1, 1.45, "Espelho JSON-LD", "@type: BreadcrumbList\nitemListElement alinhado 1:1 com o DOM", HEX_ORANGE)
+    _add_textbox(
+        s_bc, 8.4, 5.65, 4.1, 0.9,
+        "Tabela completa por modelo e exemplos de headings no DOCX/MD.",
+        font_size=11, color_hex=HEX_MUTED,
     )
 
     # Slide 7 — Divisor 2: NAVEGAÇÃO

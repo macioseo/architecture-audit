@@ -49,19 +49,24 @@ def test_deliverables_bundle_generates_valid_gdocs_docx_guide_jira_and_pptx(tmp_
     full_docx_text = "\n".join(p.text for p in doc.paragraphs)
     assert "Resumo Executivo" in full_docx_text
 
-    # Valida PPTX tem os 15 slides (12 base + 3 de Taxonomia, Pilares & Topic Clusters)
+    # Valida PPTX tem os 16 slides (incluindo Taxonomia, Pilares, Topic Clusters, Breadcrumbs) e gráficos nativos
     prs = Presentation(deliv["executive_pptx"])
-    assert len(prs.slides) == 15
+    assert len(prs.slides) == 16
     slide_texts = []
+    chart_count = 0
     for slide in prs.slides:
         for shape in slide.shapes:
             if shape.has_text_frame:
                 slide_texts.append(shape.text_frame.text)
+            if shape.has_chart:
+                chart_count += 1
+    assert chart_count >= 5
     joined_slides = "\n".join(slide_texts)
     assert "Arquitetura da Informação" in joined_slides
     assert "Taxonomia & Categorias (Site)" in joined_slides
     assert "Pilares & Money Pages" in joined_slides
     assert "Topic Clusters do Blog" in joined_slides
+    assert "Breadcrumbs: Visual × JSON-LD" in joined_slides
     assert "Quais são os próximos passos?" in joined_slides
     assert "Obrigado!" in joined_slides
     assert "nível gerencial" not in joined_slides.lower()

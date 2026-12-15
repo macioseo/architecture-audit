@@ -91,6 +91,115 @@ def _extract_schema_authors(items: list[dict[str, Any]]) -> list[str]:
     return list(dict.fromkeys(authors))
 
 
+def _classify_page_model(url: str, schema_types: list[str]) -> str:
+    path = (urlparse(url).path or "/").lower().strip("/")
+    segs = [s for s in path.split("/") if s]
+    if not segs or (len(segs) == 1 and segs[0] in {"en", "es", "pt", "pt-br"}):
+        return "home"
+    low_types = {t.lower() for t in schema_types}
+    if any(k in f"/{path}/" for k in ("/categoria/", "/category/", "/product-category/", "/categoria-produto/", "/categoria-servico/")):
+        return "categoria"
+    if "product" in low_types or any(k in f"/{path}/" for k in ("/produto/", "/product/")):
+        return "produto"
+    if "service" in low_types or any(k in f"/{path}/" for k in ("/servico/", "/servicos/", "/service/", "/services/")):
+        return "servico"
+    if "collectionpage" in low_types and len(segs) <= 2:
+        return "categoria"
+    return "blogpost"
+
+
+def _audit_breadcrumbs_for_page(soup: BeautifulSoup, jsonld_items: list[dict[str, Any]]) -> dict[str, Any]:
+    visual_items: list[str] = []
+    bc_containers = soup.find_all(
+        lambda t: t.name in {"nav", "div", "ol", "ul", "p", "section"}
+        and (
+            "breadcrumb" in " ".join(t.get("class") or []).lower()
+            or "breadcrumb" in str(t.get("id") or "").lower()
+            or "breadcrumb" in str(t.get("aria-label") or "").lower()
+            or "breadcrumblist" in str(t.get("itemtype") or "").lower()
+        )
+    )
+    if bc_containers:
+        first_bc = bc_containers[0]
+        links_or_spans = first_bc.find_all(["a", "span", "li"])
+        seen_txt: set[str] = set()
+        for el in links_or_spans:
+            txt = " ".join(el.get_text(" ", strip=True).split())
+            if txt and len(txt) <= 80 and txt not in seen_txt and txt not in {">", "/", "»", "›"}:
+                seen_txt.add(txt)
+                visual_items.append(txt)
+        if not visual_items:
+            raw_txt = " ".join(first_bc.get_text(" ", strip=True).split())
+            if raw_txt:
+                visual_items = [p.strip() for p in re.split(r"[>/»›]", raw_txt) if p.strip()][:8]
+
+    schema_items: list[str] = []
+    for it in jsonld_items:
+        t = it.get("@type")
+        types = [t] if isinstance(t, str) else (list(t) if isinstance(t, list) else [])
+        if any(str(x).lower() == "breadcrumblist" for x in types):
+            elems = it.get("itemListElement") or []
+            if isinstance(elems, list):
+                for el in elems:
+                    if isinstance(el, dict):
+                        name = el.get("name") or (el.get("item") or {}).get("name") if isinstance(el.get("item"), dict) else el.get("name")
+                        if name:
+                            schema_items.append(str(name).strip())
+
+    has_visual = len(visual_items) >= 2 or bool(bc_containers)
+    has_schema = len(schema_items) >= 1
+    aligned = has_visual and has_schema
+    return {
+        "has_visual": has_visual,
+        "visual_items": visual_items[:8],
+        "has_schema": has_schema,
+        "schema_items": schema_items[:8],
+        "aligned": aligned,
+    }
+
+
+def _format_heading_item(item: Any) -> str:
+    if isinstance(item, dict):
+        return f"{str(item.get('level', 'h2')).upper()}: {str(item.get('text', '')).strip()}"
+    return str(item).strip()
+
+
+def _build_recommended_headings(url: str, page_model: str, heading_outline: list[Any]) -> list[str]:
+    parsed_items: list[tuple[int, str]] = []
+    for item in heading_outline:
+        if isinstance(item, dict):
+            lvl_raw = str(item.get("level", "")).lower().lstrip("h")
+            txt = str(item.get("text", "")).strip()
+            if lvl_raw.isdigit() and txt:
+                parsed_items.append((int(lvl_raw), txt))
+        else:
+            m = re.match(r"^H([1-6]):\s*(.+)$", str(item).strip(), re.IGNORECASE)
+            if m:
+                parsed_items.append((int(m.group(1)), m.group(2).strip()))
+
+    h1_text = next((txt for lvl, txt in parsed_items if lvl == 1), "")
+    if not h1_text:
+        slug_leaf = (urlparse(url).path or "/").strip("/").split("/")[-1].replace("-", " ").strip()
+        h1_text = slug_leaf.title() if slug_leaf else f"Página Principal ({page_model})"
+
+    rec: list[str] = [f"H1: {h1_text}"]
+    prev_lvl = 1
+    for lvl, txt in parsed_items:
+        if lvl == 1 and txt == h1_text:
+            continue
+        norm = fold_pt(txt)
+        clean_txt = f"{txt} — {h1_text}" if norm in GENERIC_HEADINGS else txt
+        target_lvl = 2 if lvl == 1 else min(lvl, prev_lvl + 1, 3)
+        rec.append(f"H{target_lvl}: {clean_txt}")
+        prev_lvl = target_lvl
+        if len(rec) >= 10:
+            break
+    if len(rec) == 1:
+        rec.append(f"H2: Visão Geral e Escopo — {h1_text}")
+        rec.append("H3: Requisitos Técnicos e Próximos Passos")
+    return rec
+
+
 def audit_single_html_document(url: str, html: str) -> dict[str, Any]:
     soup = BeautifulSoup(html, "lxml")
 
@@ -201,6 +310,8 @@ def audit_single_html_document(url: str, html: str) -> dict[str, Any]:
     schema_types = _collect_schema_types(jsonld_items)
     schema_authors = _extract_schema_authors(jsonld_items)
     has_date_modified = any("dateModified" in it or "datePublished" in it for it in jsonld_items)
+    page_model = _classify_page_model(url, schema_types)
+    breadcrumbs_audit = _audit_breadcrumbs_for_page(soup, jsonld_items)
 
     visible_folded = fold_pt(soup.get_text(" ", strip=True))
     author_visible_match = all(fold_pt(a) in visible_folded for a in schema_authors) if schema_authors else None
@@ -231,12 +342,15 @@ def audit_single_html_document(url: str, html: str) -> dict[str, Any]:
 
     return {
         "url": url,
+        "page_model": page_model,
         "lang": lang_attr,
         "missing_landmarks": missing_landmarks,
         "h1_count": h1_count,
         "heading_skips": heading_skips,
         "generic_or_weak_headings": generic_or_weak_headings,
         "heading_outline": heading_outline[:20],
+        "recommended_headings": _build_recommended_headings(url, page_model, heading_outline[:20]),
+        "breadcrumbs": breadcrumbs_audit,
         "images_audit": {
             "total_editorial_images": images_total,
             "contextual_ok": images_contextual_ok,
@@ -281,6 +395,45 @@ def audit_html_snapshots_directory(raw_dir: str | Path) -> dict[str, Any]:
         for iss in rep["issues"]:
             issue_counts[iss.split(":")[0]] += 1
 
+    models_order = ("home", "categoria", "produto", "servico", "blogpost")
+    breadcrumbs_by_model: dict[str, dict[str, Any]] = {}
+    heading_fix_examples_by_model: dict[str, dict[str, Any]] = {}
+
+    for model_name in models_order:
+        subset = [r for r in page_reports if r.get("page_model") == model_name]
+        if not subset:
+            breadcrumbs_by_model[model_name] = {
+                "pages_count": 0,
+                "visual_present": 0,
+                "schema_present": 0,
+                "aligned_count": 0,
+                "status": "not_found_in_crawl",
+            }
+            continue
+        vis_cnt = sum(1 for r in subset if r["breadcrumbs"]["has_visual"])
+        sch_cnt = sum(1 for r in subset if r["breadcrumbs"]["has_schema"])
+        aln_cnt = sum(1 for r in subset if r["breadcrumbs"]["aligned"])
+        breadcrumbs_by_model[model_name] = {
+            "pages_count": len(subset),
+            "visual_present": vis_cnt,
+            "schema_present": sch_cnt,
+            "aligned_count": aln_cnt,
+            "status": "aligned" if aln_cnt == len(subset) else "visual_or_schema_gap",
+            "sample_visual": next((r["breadcrumbs"]["visual_items"] for r in subset if r["breadcrumbs"]["visual_items"]), []),
+            "sample_schema": next((r["breadcrumbs"]["schema_items"] for r in subset if r["breadcrumbs"]["schema_items"]), []),
+        }
+        # Escolhe 1 página real com falha de headings (ou a 1ª do modelo) para exemplo Antes/Depois
+        candidate = next(
+            (r for r in subset if r["heading_skips"] or r["generic_or_weak_headings"] or r["h1_count"] != 1),
+            subset[0],
+        )
+        heading_fix_examples_by_model[model_name] = {
+            "url": candidate["url"],
+            "issues": candidate["heading_skips"] + candidate["generic_or_weak_headings"],
+            "current_headings": [_format_heading_item(h) for h in candidate["heading_outline"][:10]],
+            "recommended_headings": candidate["recommended_headings"][:10],
+        }
+
     return {
         "available": True,
         "pages_audited": len(page_reports),
@@ -298,6 +451,8 @@ def audit_html_snapshots_directory(raw_dir: str | Path) -> dict[str, Any]:
             > 0
         ),
         "pages_with_uncrawlable_links": sum(1 for r in page_reports if r["uncrawlable_links_count"] > 0),
+        "breadcrumbs_by_model": breadcrumbs_by_model,
+        "heading_fix_examples_by_model": heading_fix_examples_by_model,
         "schema_types_distribution": dict(schema_type_counts),
         "top_issues": dict(issue_counts.most_common(10)),
         "pages": page_reports,
