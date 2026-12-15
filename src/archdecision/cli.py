@@ -28,6 +28,10 @@ from archdecision.domain.taxonomy import suggest_concept_assignments
 from archdecision.eval.ablation import run_ablation_benchmark
 from archdecision.eval.model_benchmark import compare_embedding_models
 from archdecision.ingest.behavior import join_gsc_ga4_at_url_period
+from archdecision.ingest.navigation_flows import (
+    cross_check_offered_vs_observed_paths,
+    ingest_navigation_transitions,
+)
 from archdecision.ingest.jobs_portal_pilot import (
     JOBS_DOMAIN,
     build_jobs_portal_taxonomy,
@@ -180,6 +184,8 @@ def run_seed_pilot(
     ]
 
     html_schema_audit = audit_html_snapshots_directory(raw_dir)
+    transitions = ingest_navigation_transitions(raw_dir / "navigation_transitions.csv", BASE_DOMAIN)
+    nav_flow_audit = cross_check_offered_vs_observed_paths(pages, edges, transitions, BASE_DOMAIN)
     arch_map = build_architecture_map(
         snapshot_id=snapshot_id,
         site_domain=BASE_DOMAIN,
@@ -192,6 +198,7 @@ def run_seed_pilot(
         suggested_assignments=suggested_assignments,
         detected_clusters=detected_clusters,
         html_schema_audit=html_schema_audit,
+        navigation_flow_audit=nav_flow_audit,
     )
     artifact_paths = export_audit_artifacts(
         output_dir=store.snapshot_dir(snapshot_id) / "artifacts",

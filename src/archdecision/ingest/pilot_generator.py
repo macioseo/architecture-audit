@@ -774,6 +774,38 @@ def generate_pilot_dataset(raw_dir: str | Path) -> dict[str, Any]:
     pd.DataFrame(biz_rows).to_csv(rdir / "business_metadata.csv", index=False, encoding="utf-8-sig")
     pd.DataFrame(gsc_rows).to_csv(rdir / "gsc_pages.csv", index=False, encoding="utf-8-sig")
     pd.DataFrame(ga4_rows).to_csv(rdir / "ga4_landing_pages.csv", index=False, encoding="utf-8-sig")
+    # Simula export padrão do GA4 (Page referrer -> Page path), SEM depender de BigQuery
+    ga4_transitions = [
+        {
+            "Page referrer": f"{BASE_URL}/guias/migracao-wordpress-sem-perder-trafego",
+            "Page path and screen class": "/servicos/migracao-seo-wordpress",
+            "Views": 88,
+            "Key events": 9,
+            "Bounce rate": 0.21,
+        },
+        {
+            "Page referrer": f"{BASE_URL}/guias/migracao-wordpress-sem-perder-trafego",
+            "Page path and screen class": "/antigo-checklist-redirects",
+            "Views": 41,
+            "Key events": 0,
+            "Bounce rate": 0.80,
+        },
+        {
+            "Page referrer": f"{BASE_URL}/guias/auditoria-seo-tecnica-completa",
+            "Page path and screen class": "/orcamento-diagnostico",
+            "Views": 52,
+            "Key events": 0,
+            "Bounce rate": 0.72,
+        },
+        {
+            "Page referrer": f"{BASE_URL}/guias/auditoria-seo-tecnica-completa",
+            "Page path and screen class": "/servicos/auditoria-seo-tecnica",
+            "Views": 96,
+            "Key events": 14,
+            "Bounce rate": 0.20,
+        },
+    ]
+    pd.DataFrame(ga4_transitions).to_csv(rdir / "navigation_transitions.csv", index=False, encoding="utf-8-sig")
     pd.DataFrame(
         sf_baseline_rows,
         columns=["Address", "Closest Semantically Similar Address", "Semantic Similarity Score"],

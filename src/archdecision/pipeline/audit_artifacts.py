@@ -52,6 +52,7 @@ def build_architecture_map(
     suggested_assignments: list[ConceptAssignment],
     detected_clusters: list[DetectedCluster],
     html_schema_audit: dict[str, Any] | None = None,
+    navigation_flow_audit: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     beh_by_url = {b.landing_url: b for b in behavior}
     editorial_in: dict[str, int] = defaultdict(int)
@@ -139,6 +140,7 @@ def build_architecture_map(
         "taxonomy_vs_classification_vs_clusters": taxonomy_audit,
         "url_architecture_and_facets": url_facet_audit,
         "html_semantics_and_schema": html_schema_audit or {"available": False},
+        "navigation_flow_vs_graph": navigation_flow_audit or {"available": False},
         "three_maps": three_maps,
     }
 
@@ -211,6 +213,18 @@ def render_architecture_map_markdown(arch_map: dict[str, Any]) -> str:
                 f"- HTMLs auditados: **{html_aud['pages_audited']}** · Sem Schema.org (JSON-LD): **{html_aud['pages_without_schema']}**",
                 f"- Páginas com salto de heading (`h1->h3/h4`): **{html_aud['pages_with_heading_skips']}** · Com links não rastreáveis (`#`/JS): **{html_aud['pages_with_uncrawlable_links']}**",
                 f"- Tipos Schema.org encontrados: `{json.dumps(html_aud.get('schema_types_distribution', {}), ensure_ascii=False)}`",
+            ]
+        )
+
+    nav_aud = arch_map.get("navigation_flow_vs_graph", {})
+    if nav_aud.get("available"):
+        lines.extend(
+            [
+                "",
+                "## Fluxo de Navegação Observado × Grafo Oferecido",
+                f"- Fonte: `{nav_aud.get('evidence_source')}` · Transições únicas: **{nav_aud.get('transitions_count', 0)}**",
+                f"- Diagnóstico: `{json.dumps(nav_aud.get('summary_counts', {}), ensure_ascii=False)}`",
+                f"- Nota metodológica: {nav_aud.get('limitation_note', '')}",
             ]
         )
 
