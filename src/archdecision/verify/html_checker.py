@@ -13,8 +13,11 @@ from urllib.parse import urljoin
 
 import httpx
 
+from archdecision.domain.security import validate_safe_public_url
 from archdecision.ingest.sections import extract_sections_from_html, normalize_text
 from archdecision.retrieval.lexical import fold_pt
+
+MAX_LIVE_HTML_BYTES = 5 * 1024 * 1024  # 5 MB ceiling (docs/SECURITY_REVIEW.md)
 
 
 def _normalize_url(u: str) -> str:
@@ -42,9 +45,13 @@ def verify_intervention_in_html(
     if html_content is None and html_file_path is not None:
         html_content = Path(html_file_path).read_text(encoding="utf-8")
     elif html_content is None and fetch_live:
-        with httpx.Client(follow_redirects=True, timeout=timeout_s) as client:
+        validate_safe_public_url(source_url, resolve_dns=True)
+        validate_safe_public_url(intervention["target_url"], resolve_dns=True)
+        with httpx.Client(follow_redirects=False, timeout=timeout_s) as client:
             resp = client.get(source_url)
             source_status = resp.status_code
+            if len(resp.content) > MAX_LIVE_HTML_BYTES:
+                raise ValueError(f"Resposta HTML excede o limite de segurança ({MAX_LIVE_HTML_BYTES} bytes).")
             html_content = resp.text if resp.status_code == 200 else ""
             try:
                 t_resp = client.head(intervention["target_url"])
