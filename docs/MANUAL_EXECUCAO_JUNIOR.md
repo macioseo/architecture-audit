@@ -14,7 +14,7 @@
 | :--- | :--- | :---: | :--- | :--- |
 | **0. Preparação & Money Pages** | Dia 1 (manhã) | 20 min | Júnior + Gestor/Cliente | Ambiente testado + lista de **URLs de Valor** + janela de datas |
 | **1. Coleta das Planilhas** | Dia 1 | 60–90 min | Júnior | CSVs limpos (Screaming Frog + GSC + GA4 + Negócio) |
-| **2. Montagem da Pasta** | Dia 1 | 15 min | Júnior | Pasta `data/raw/<cliente_v1>/` conferida |
+| **2. Montagem da Pasta** | Dia 1 | 15 min | Júnior | Pasta `E:\Clientes\Neil Patel\Clientes\<Cliente>\<AAAA-MM>\raw\` conferida |
 | **3. Execução do Motor** | Dia 1 | 5–15 min | Júnior | Snapshot ingerido no banco + `architecture_map` + Fila gerada |
 | **4. Revisão na Web UI** | Dia 2 | 45–60 min | Júnior + Sênior | Fila revisada (`Aprovado` / `Rejeitado` / `Inconclusivo`) + SKOS |
 | **5. Pacote de Entregáveis** | Dia 2 | 10 min | Júnior | Slides `.pptx`, `.docx`, GDocs `.md`, Guia `.md` e Tickets Jira |
@@ -39,8 +39,15 @@ Confirme com o gestor da conta ou cliente:
 1. **Domínio principal:** ex.: `acme.com.br` (anote se o site oficial usa `www.` ou não — **use sempre o mesmo padrão** em todas as planilhas).
 2. **Lista explícita de URLs de Valor (*Money Pages*):** as páginas que geram dinheiro direto (serviços principais, planos/preços, categorias campeãs de receita).
    - **Por que isso é obrigatório:** em toda auditoria, essas URLs devem ser tratadas com **peso arquitetural igual ou superior ao da própria Home** (poucos cliques da Home e alta concentração de links editoriais).
-3. **Janela de datas fechada:** escolha **28 dias** ou **90 dias** (ex.: `2026-11-01` a `2026-11-30`). **GSC e GA4 precisam cobrir exatamente as mesmas datas.**
-4. **Nome do snapshot:** padrão `<cliente>_v1` sem espaços nem acentos (ex.: `cliente_acme_v1`).
+3. **Janela de datas fechada:** escolha **28 dias** ou **90 dias** (ex.: `2026-12-01` a `2026-12-31`). **GSC e GA4 precisam cobrir exatamente as mesmas datas.**
+4. **Pasta da auditoria (padrão obrigatório):** toda auditoria fica isolada em:
+   `E:\Clientes\Neil Patel\Clientes\<Nome do Cliente>\<AAAA-MM>\` (ex.: `E:\Clientes\Neil Patel\Clientes\Acme\2026-12\`).
+5. **Crie a estrutura automática agora no PowerShell:**
+```powershell
+$env:PYTHONPATH = "src"
+python -m archdecision.cli --client "Acme" --period "2026-12" init-audit --domain "acme.com.br"
+```
+*(Isso já cria automaticamente `raw\`, `raw\html_snapshots\`, `processed\` e os arquivos-modelo `business_metadata_template.csv` e `html_manifest_template.json` dentro de `E:\Clientes\Neil Patel\Clientes\Acme\2026-12\`.)*
 
 > **Portão da Fase 0 — Só avance para a Fase 1 se:**
 > - [ ] `pytest` passou na sua máquina.
@@ -173,20 +180,23 @@ Colunas: `url`, `form_factor` (`PHONE` ou `DESKTOP`), `lcp_p75_ms`, `inp_p75_ms`
 
 ## Fase 2 — Organização Exata das Pastas (15 min)
 
-Crie a pasta do snapshot em `e:\Clientes\LinkBuilding\data\raw\<nome_do_snapshot>\` e coloque os arquivos exatamente com estes nomes:
+Coloque todos os arquivos coletados na Fase 1 dentro da pasta `raw\` do cliente/mês criada na Fase 0:
 
 ```text
-e:\Clientes\LinkBuilding\data\raw\cliente_acme_v1\
-├── internal_html.csv            (Obrigatório)
-├── all_inlinks.csv              (Obrigatório)
-├── semantically_similar.csv     (Opcional)
-├── gsc_pages.csv                (Recomendado)
-├── ga4_landing_pages.csv        (Recomendado)
-├── navigation_transitions.csv   (Recomendado)
-├── business_metadata.csv        (Opcional)
-├── crux_metrics.csv             (Opcional)
-├── html_manifest.json           (Opcional)
-└── html_snapshots\              (Opcional)
+E:\Clientes\Neil Patel\Clientes\Acme\2026-12\
+├── ledger.sqlite                (Gerado automaticamente na Fase 3)
+├── processed\                   (Gerado automaticamente na Fase 3 — inclui artifacts\ e deliverables\)
+└── raw\
+    ├── internal_html.csv            (Obrigatório)
+    ├── all_inlinks.csv              (Obrigatório)
+    ├── semantically_similar.csv     (Opcional)
+    ├── gsc_pages.csv                (Recomendado)
+    ├── ga4_landing_pages.csv        (Recomendado)
+    ├── navigation_transitions.csv   (Recomendado)
+    ├── business_metadata.csv        (Opcional)
+    ├── crux_metrics.csv             (Opcional)
+    ├── html_manifest.json           (Opcional)
+    └── html_snapshots\              (Opcional)
 ```
 
 > **Portão da Fase 2 — Só avance para a Fase 3 se:**
@@ -198,24 +208,22 @@ e:\Clientes\LinkBuilding\data\raw\cliente_acme_v1\
 
 ## Fase 3 — Execução do Motor no Terminal (5–15 min)
 
-### Passo 3.1 — Rodar ingestão e gerar Mapa + Fila
-No PowerShell, dentro de `e:\Clientes\LinkBuilding`, cole e ajuste os parâmetros:
+### Passo 3.1 — Rodar ingestão e gerar Mapa + Fila + Entregáveis
+No PowerShell, dentro de `e:\Clientes\LinkBuilding`, cole e ajuste `--client`, `--period`, `--domain` e `--money-pages`:
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m archdecision.cli --root . ingest-sf `
-  --snapshot cliente_acme_v1 `
+python -m archdecision.cli --client "Acme" --period "2026-12" ingest-sf `
   --domain acme.com.br `
-  --raw-dir data/raw/cliente_acme_v1 `
-  --period-start 2026-11-01 `
-  --period-end 2026-11-30 `
+  --period-start 2026-11-15 `
+  --period-end 2026-12-15 `
   --money-pages "https://acme.com.br/servico-principal,https://acme.com.br/planos-precos"
 ```
-- **Resultado esperado:** JSON no terminal mostrando `"snapshot_id": "cliente_acme_v1"`, quantidade de `pages`, `sections` e `interventions` geradas.
+- **Resultado esperado:** JSON no terminal mostrando `"workspace_dir": "E:\\Clientes\\Neil Patel\\Clientes\\Acme\\2026-12"`, quantidade de `pages`, `sections`, `interventions` e os caminhos dos artefatos já gerados.
 
-### Passo 3.2 — Abrir a Web UI de revisão
+### Passo 3.2 — Abrir a Web UI de revisão (apontando para a pasta do cliente)
 ```powershell
-python -m archdecision.cli --root . serve --host 127.0.0.1 --port 8088
+python -m archdecision.cli --client "Acme" --period "2026-12" serve --host 127.0.0.1 --port 8088
 ```
 - **Importante:** este terminal ficará ocupado servindo a interface web. **Não feche essa janela** enquanto estiver revisando no navegador (`http://127.0.0.1:8088`). Quando terminar a Fase 4, volte aqui e aperte `Ctrl+C` (ou abra um segundo PowerShell para a Fase 5).
 
@@ -247,15 +255,15 @@ Acesse `http://127.0.0.1:8088` e siga esta ordem:
 
 ## Fase 5 — Geração e Entrega do Pacote Final (10 min)
 
-### Passo 5.1 — Gerar os 5 entregáveis finais
+### Passo 5.1 — Gerar/Atualizar os 5 entregáveis finais (após revisão na UI)
 Em um PowerShell livre (após parar o `serve` com `Ctrl+C` ou em outra aba do terminal):
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m archdecision.cli --root . export-deliverables --snapshot cliente_acme_v1
+python -m archdecision.cli --client "Acme" --period "2026-12" export-deliverables --snapshot 2026-12
 ```
 
-Abra a pasta `e:\Clientes\LinkBuilding\data\processed\cliente_acme_v1\deliverables\`. Você terá:
+Abra a pasta `E:\Clientes\Neil Patel\Clientes\Acme\2026-12\processed\2026-12\deliverables\`. Você terá:
 
 1. **`executive_presentation.pptx`** — **Apresentação de Slides (12 slides)** pronta para a reunião com o cliente.
 2. **`executive_report.docx`** — **Relatório Word formatado** com a mesma identidade visual dos slides.
@@ -276,7 +284,7 @@ Depois que a equipe do cliente publicar as mudanças no site:
 2. **Confirme no HTML ao vivo** que o link está no parágrafo certo e com a âncora correta:
    ```powershell
    $env:PYTHONPATH = "src"
-   python -m archdecision.cli --root . verify-html --intervention-id <ID_DA_INTERVENCAO> --live
+   python -m archdecision.cli --client "Acme" --period "2026-12" verify-html --intervention-id <ID_DA_INTERVENCAO> --live
    ```
    - Resultado esperado: `"passed": true`, `"link_found_in_section": true`, `"anchor_matched": true`.
 3. **Meça na janela correta:**

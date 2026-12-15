@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.8.1] — 2026-12-15 (Etapa H.1 — Isolamento por Pasta de Cliente)
+
+### Adicionado
+- **Workspace isolado por Cliente & Ano-Mês (`cli.py`, `web/api.py`):**
+  - Suporte nativo a `--client "<Nome>"` e `--period "YYYY-MM"` (padrão `E:\Clientes\Neil Patel\Clientes\<cliente>\<ano-mes>`) ou `--audit-dir` em todos os comandos da CLI (`init-audit`, `ingest-sf`, `serve`, `export-deliverables`, `verify-html`, `benchmark-models`, `export-bigquery`).
+  - Novo comando `init-audit` cria `raw\`, `raw\html_snapshots\`, `processed\` e templates iniciais.
+  - `ingest-sf` agora executa o fluxo completo (documentos, mapa da arquitetura, fila de intervenções e os 5 entregáveis finais).
+  - `docs/MANUAL_EXECUCAO_JUNIOR.md` atualizado com a nova estrutura de pastas.
+- **Testes:** `tests/test_v081_client_workspace.py` (**38 passed** no total).
+
 ## [0.8.0] — 2026-12-15 (Etapa H — Pacote Completo de Entregáveis)
 
 ### Adicionado
