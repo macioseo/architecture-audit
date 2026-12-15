@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.8.0] — 2026-12-15 (Etapa H — Pacote Completo de Entregáveis)
+
+### Adicionado
+- **Gerador de Entregáveis (`pipeline/deliverables.py` + `cli.py export-deliverables`):**
+  - `google_docs_report.md`: relatório Markdown pronto para importação no Google Docs.
+  - `executive_report.docx`: documento Word formatado com a paleta (`#EA5A28` laranja, `#202935` azul-ardósia, `#1F2937`/`#4B5563`) e tipografia (`Arial`) do template PDF de referência.
+  - `implementation_guide.md`: guia operacional por perfil (Engenharia/Dev, Editorial/Conteúdo) + comandos `verify-html`.
+  - `jira_tickets.csv` / `.json` / `.md`: backlog completo cobrindo todas as lacunas arquiteturais (*Money Pages*, links `3xx`/`4xx`, facetas, headings `H1→H2→H3`, imagens `ALT`/filename, `JSON-LD`, JS/Fitts/ARIA, CrUX, taxonomia SKOS, fluxo GA4 e intervenções P1/P2), sanitizado contra CSV Formula Injection.
+  - `executive_presentation.pptx`: apresentação widescreen 16:9 com 12 slides seguindo layout, sequência narrativa e cores do template PDF.
+- **Testes:** `tests/test_v08_deliverables_bundle.py` (**36 passed** no total).
+
 ## [0.7.0] — 2026-12-15 (Etapa G — Consenso de Indexabilidade = Entendimento)
 
 ### Adicionado
