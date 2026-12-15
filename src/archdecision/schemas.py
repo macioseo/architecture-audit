@@ -9,6 +9,13 @@ from datetime import datetime, timezone
 from typing import Literal
 from pydantic import BaseModel, Field
 
+from archdecision.domain.models import (
+    AnalyzedUnit,
+    ChangeScope,
+    PresentationRole,
+    ProposedDecision,
+)
+
 EligibilityMode = Literal["seo", "ux"]
 InterventionType = Literal["add_contextual_link", "fix_wrong_target_link"]
 RelationType = Literal[
@@ -26,6 +33,7 @@ InterventionStatus = Literal[
     "proposed",
     "approved",
     "rejected",
+    "inconclusive",
     "published",
     "verified",
     "verification_failed",
@@ -38,6 +46,7 @@ def utc_now_iso() -> str:
 
 class PageRecord(BaseModel):
     snapshot_id: str
+    document_id: str = ""  # Identidade editorial estável (ADR-0002)
     url: str
     canonical_url: str = ""
     http_status: int = 200
@@ -46,7 +55,8 @@ class PageRecord(BaseModel):
     title: str = ""
     h1: str = ""
     template: str = "generic"
-    page_role: str = "guide"  # guide | checklist | case_study | comparison | service | pricing | conversion_form | support | glossary
+    page_role: str = "guide"  # guide | checklist | case_study | comparison | service | pricing | conversion_form | support | glossary | topic_hub | editorial_collection | step_by_step_journey | facet
+    presentation_role: PresentationRole = "guide"
     cluster_id: str = "unclustered"
     click_depth: int = 0
     inlinks_count: int = 0
@@ -167,8 +177,16 @@ class InterventionRecord(BaseModel):
     intervention_id: str
     snapshot_id: str
     site_domain: str
+    document_id: str = ""  # Identidade editorial estável do documento de origem (ADR-0002)
     intervention_type: InterventionType
     eligibility_mode: EligibilityMode
+    # 7 campos canônicos da Decisão de Arquitetura Padronizada (ADR-0004)
+    analyzed_unit: AnalyzedUnit = "passage"
+    observed_problem: str = ""
+    proposed_decision: ProposedDecision = "interligar"
+    discarded_alternative: str = ""
+    page_region: str = ""
+    change_scope: ChangeScope = "pontual"
     source_url: str
     source_template: str
     source_role: str

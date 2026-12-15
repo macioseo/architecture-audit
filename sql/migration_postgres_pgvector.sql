@@ -82,13 +82,54 @@ CREATE TABLE IF NOT EXISTS behavioral_metrics (
     PRIMARY KEY (site_domain, landing_url, period_start, period_end)
 );
 
+CREATE TABLE IF NOT EXISTS documents (
+    document_id TEXT PRIMARY KEY,
+    site_domain TEXT NOT NULL,
+    canonical_url TEXT NOT NULL,
+    current_url TEXT NOT NULL,
+    presentation_role TEXT NOT NULL DEFAULT 'guide',
+    first_seen_snapshot TEXT NOT NULL,
+    latest_snapshot TEXT NOT NULL,
+    latest_content_hash TEXT NOT NULL,
+    known_urls JSONB NOT NULL DEFAULT '[]'::jsonb
+);
+
+CREATE TABLE IF NOT EXISTS taxonomy_concepts (
+    concept_id TEXT PRIMARY KEY,
+    pref_label TEXT NOT NULL,
+    alt_labels JSONB NOT NULL DEFAULT '[]'::jsonb,
+    broader_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    related_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    editorial_owner TEXT NOT NULL DEFAULT 'SEO + Editorial',
+    status TEXT NOT NULL DEFAULT 'approved',
+    hub_url TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS concept_assignments (
+    assignment_id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL REFERENCES documents(document_id),
+    url TEXT NOT NULL,
+    concept_id TEXT NOT NULL REFERENCES taxonomy_concepts(concept_id),
+    source TEXT NOT NULL,
+    confidence DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+    evidence_terms JSONB NOT NULL DEFAULT '[]'::jsonb,
+    status TEXT NOT NULL DEFAULT 'pending_review'
+);
+
 -- Ledger de Intervenções Verificáveis (mesmo contrato do pilot_sqlite.sql com JSONB)
 CREATE TABLE IF NOT EXISTS interventions (
     intervention_id TEXT PRIMARY KEY,
     snapshot_id TEXT NOT NULL REFERENCES snapshots(snapshot_id),
     site_domain TEXT NOT NULL,
+    document_id TEXT NOT NULL DEFAULT '',
     intervention_type TEXT NOT NULL,
     eligibility_mode TEXT NOT NULL,
+    analyzed_unit TEXT NOT NULL DEFAULT 'passage',
+    observed_problem TEXT NOT NULL DEFAULT '',
+    proposed_decision TEXT NOT NULL DEFAULT 'interligar',
+    discarded_alternative TEXT NOT NULL DEFAULT '',
+    page_region TEXT NOT NULL DEFAULT '',
+    change_scope TEXT NOT NULL DEFAULT 'pontual',
     source_url TEXT NOT NULL,
     source_template TEXT NOT NULL,
     source_role TEXT NOT NULL,

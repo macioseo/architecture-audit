@@ -19,8 +19,15 @@ CREATE TABLE IF NOT EXISTS interventions (
     intervention_id TEXT PRIMARY KEY,
     snapshot_id TEXT NOT NULL REFERENCES snapshots(snapshot_id),
     site_domain TEXT NOT NULL,
+    document_id TEXT NOT NULL DEFAULT '',
     intervention_type TEXT NOT NULL, -- add_contextual_link | fix_wrong_target_link
     eligibility_mode TEXT NOT NULL,  -- seo | ux
+    analyzed_unit TEXT NOT NULL DEFAULT 'passage', -- site | section | template | cluster | page | passage
+    observed_problem TEXT NOT NULL DEFAULT '',
+    proposed_decision TEXT NOT NULL DEFAULT 'interligar', -- manter | investigar | interligar | diferenciar | consolidar | criar_hub | mudar_navegacao
+    discarded_alternative TEXT NOT NULL DEFAULT '',
+    page_region TEXT NOT NULL DEFAULT '',
+    change_scope TEXT NOT NULL DEFAULT 'pontual', -- pontual | template | estrutural
     source_url TEXT NOT NULL,
     source_template TEXT NOT NULL,
     source_role TEXT NOT NULL,
@@ -117,3 +124,41 @@ CREATE TABLE IF NOT EXISTS benchmark_runs (
     dataset_size INTEGER NOT NULL,
     results_json TEXT NOT NULL
 );
+
+-- Identidade editorial estável (ADR-0002 — padrão GOV.UK)
+CREATE TABLE IF NOT EXISTS documents (
+    document_id TEXT PRIMARY KEY,
+    site_domain TEXT NOT NULL,
+    canonical_url TEXT NOT NULL,
+    current_url TEXT NOT NULL,
+    presentation_role TEXT NOT NULL DEFAULT 'guide',
+    first_seen_snapshot TEXT NOT NULL,
+    latest_snapshot TEXT NOT NULL,
+    latest_content_hash TEXT NOT NULL,
+    known_urls_json TEXT NOT NULL DEFAULT '[]'
+);
+
+-- Vocabulário controlado SKOS mínimo (ADR-0003 — padrão Skosmos/Annif)
+CREATE TABLE IF NOT EXISTS taxonomy_concepts (
+    concept_id TEXT PRIMARY KEY,
+    pref_label TEXT NOT NULL,
+    alt_labels_json TEXT NOT NULL DEFAULT '[]',
+    broader_ids_json TEXT NOT NULL DEFAULT '[]',
+    related_ids_json TEXT NOT NULL DEFAULT '[]',
+    editorial_owner TEXT NOT NULL DEFAULT 'SEO + Editorial',
+    status TEXT NOT NULL DEFAULT 'approved',
+    hub_url TEXT NOT NULL DEFAULT ''
+);
+
+-- Separação explícita entre classificação editorial aprovada e sugestão automática
+CREATE TABLE IF NOT EXISTS concept_assignments (
+    assignment_id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    concept_id TEXT NOT NULL REFERENCES taxonomy_concepts(concept_id),
+    source TEXT NOT NULL, -- editorial_approved | model_suggested
+    confidence REAL NOT NULL DEFAULT 1.0,
+    evidence_terms_json TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'pending_review'
+);
+

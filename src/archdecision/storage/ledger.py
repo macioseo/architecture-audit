@@ -12,11 +12,22 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from archdecision.domain.models import ConceptAssignment, DocumentRecord, TaxonomyConcept
 from archdecision.schemas import (
     EvaluationLabelRecord,
     InterventionRecord,
     InterventionStatus,
     utc_now_iso,
+)
+
+V02_INTERVENTION_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("document_id", "TEXT NOT NULL DEFAULT ''"),
+    ("analyzed_unit", "TEXT NOT NULL DEFAULT 'passage'"),
+    ("observed_problem", "TEXT NOT NULL DEFAULT ''"),
+    ("proposed_decision", "TEXT NOT NULL DEFAULT 'interligar'"),
+    ("discarded_alternative", "TEXT NOT NULL DEFAULT ''"),
+    ("page_region", "TEXT NOT NULL DEFAULT ''"),
+    ("change_scope", "TEXT NOT NULL DEFAULT 'pontual'"),
 )
 
 
@@ -39,6 +50,14 @@ class GovernanceLedger:
         schema_sql = self.schema_sql_path.read_text(encoding="utf-8")
         with self._connect() as conn:
             conn.executescript(schema_sql)
+            # Migração idempotente para bancos v0.1.0 já existentes
+            existing_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(interventions)").fetchall()
+            }
+            for col_name, col_def in V02_INTERVENTION_COLUMNS:
+                if col_name not in existing_cols:
+                    conn.execute(f"ALTER TABLE interventions ADD COLUMN {col_name} {col_def}")
 
     def register_snapshot(
         self,
@@ -106,7 +125,9 @@ class GovernanceLedger:
                 conn.execute(
                     """
                     INSERT INTO interventions (
-                        intervention_id, snapshot_id, site_domain, intervention_type, eligibility_mode,
+                        intervention_id, snapshot_id, site_domain, document_id, intervention_type, eligibility_mode,
+                        analyzed_unit, observed_problem, proposed_decision, discarded_alternative,
+                        page_region, change_scope,
                         source_url, source_template, source_role, section_uid, heading_path, excerpt,
                         current_target_url, target_url, target_role, relation_type, suggested_anchor,
                         rationale, contraindications_json, semantic_evidence_json, structural_evidence_json,
@@ -114,9 +135,16 @@ class GovernanceLedger:
                         editorial_quality_grade, business_priority_score, business_priority_tier,
                         measurement_plan_json, experiment_group, status, reviewer,
                         rejection_reason_code, review_notes, model_version, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(intervention_id) DO UPDATE SET
                         snapshot_id=excluded.snapshot_id,
+                        document_id=excluded.document_id,
+                        analyzed_unit=excluded.analyzed_unit,
+                        observed_problem=excluded.observed_problem,
+                        proposed_decision=excluded.proposed_decision,
+                        discarded_alternative=excluded.discarded_alternative,
+                        page_region=excluded.page_region,
+                        change_scope=excluded.change_scope,
                         suggested_anchor=excluded.suggested_anchor,
                         rationale=excluded.rationale,
                         contraindications_json=excluded.contraindications_json,
@@ -136,8 +164,15 @@ class GovernanceLedger:
                         item.intervention_id,
                         item.snapshot_id,
                         item.site_domain,
+                        item.document_id,
                         item.intervention_type,
                         item.eligibility_mode,
+                        item.analyzed_unit,
+                        item.observed_problem,
+                        item.proposed_decision,
+                        item.discarded_alternative,
+                        item.page_region,
+                        item.change_scope,
                         item.source_url,
                         item.source_template,
                         item.source_role,
@@ -504,8 +539,152 @@ class GovernanceLedger:
             return {
                 "total_interventions": sum(by_status.values()),
                 "by_status": by_status,
+                "inconclusive_count": by_status.get("inconclusive", 0),
                 "editorial_acceptance_rate": acceptance_rate,
                 "rejection_reasons": [dict(r) for r in rejection_rows],
                 "by_template": [dict(r) for r in template_rows],
                 "evaluation_labels_count": label_count,
             }
+
+    # --- Identidade Editorial (GOV.UK — ADR-0002) & Taxonomia SKOS (ADR-0003) ---
+
+    def upsert_documents(self, docs: list[DocumentRecord]) -> int:
+        with self._connect() as conn:
+            for doc in docs:
+                existing = conn.execute(
+                    "SELECT first_seen_snapshot, known_urls_json FROM documents WHERE document_id = ?",
+                    (doc.document_id,),
+                ).fetchone()
+                first_snap = existing["first_seen_snapshot"] if existing else doc.first_seen_snapshot
+                prev_urls = json.loads(existing["known_urls_json"]) if existing else []
+                merged_urls = list(dict.fromkeys([*prev_urls, *doc.known_urls, doc.current_url]))
+                conn.execute(
+                    """
+                    INSERT INTO documents (
+                        document_id, site_domain, canonical_url, current_url, presentation_role,
+                        first_seen_snapshot, latest_snapshot, latest_content_hash, known_urls_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(document_id) DO UPDATE SET
+                        canonical_url=excluded.canonical_url,
+                        current_url=excluded.current_url,
+                        presentation_role=excluded.presentation_role,
+                        latest_snapshot=excluded.latest_snapshot,
+                        latest_content_hash=excluded.latest_content_hash,
+                        known_urls_json=excluded.known_urls_json
+                    """,
+                    (
+                        doc.document_id,
+                        doc.site_domain,
+                        doc.canonical_url,
+                        doc.current_url,
+                        doc.presentation_role,
+                        first_snap,
+                        doc.latest_snapshot,
+                        doc.latest_content_hash,
+                        json.dumps(merged_urls, ensure_ascii=False),
+                    ),
+                )
+        return len(docs)
+
+    def list_documents(self) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM documents ORDER BY current_url").fetchall()
+            out = []
+            for r in rows:
+                d = dict(r)
+                d["known_urls"] = json.loads(d.pop("known_urls_json"))
+                out.append(d)
+            return out
+
+    def upsert_taxonomy_concepts(self, concepts: list[TaxonomyConcept]) -> int:
+        with self._connect() as conn:
+            for c in concepts:
+                conn.execute(
+                    """
+                    INSERT INTO taxonomy_concepts (
+                        concept_id, pref_label, alt_labels_json, broader_ids_json,
+                        related_ids_json, editorial_owner, status, hub_url
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(concept_id) DO UPDATE SET
+                        pref_label=excluded.pref_label,
+                        alt_labels_json=excluded.alt_labels_json,
+                        broader_ids_json=excluded.broader_ids_json,
+                        related_ids_json=excluded.related_ids_json,
+                        editorial_owner=excluded.editorial_owner,
+                        status=excluded.status,
+                        hub_url=excluded.hub_url
+                    """,
+                    (
+                        c.concept_id,
+                        c.pref_label,
+                        json.dumps(c.alt_labels, ensure_ascii=False),
+                        json.dumps(c.broader_ids, ensure_ascii=False),
+                        json.dumps(c.related_ids, ensure_ascii=False),
+                        c.editorial_owner,
+                        c.status,
+                        c.hub_url,
+                    ),
+                )
+        return len(concepts)
+
+    def list_taxonomy_concepts(self) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM taxonomy_concepts ORDER BY pref_label").fetchall()
+            out = []
+            for r in rows:
+                d = dict(r)
+                d["alt_labels"] = json.loads(d.pop("alt_labels_json"))
+                d["broader_ids"] = json.loads(d.pop("broader_ids_json"))
+                d["related_ids"] = json.loads(d.pop("related_ids_json"))
+                out.append(d)
+            return out
+
+    def upsert_concept_assignments(self, assignments: list[ConceptAssignment]) -> int:
+        with self._connect() as conn:
+            for a in assignments:
+                # Nunca sobrescreve uma atribuição editorial aprovada com sugestão de modelo
+                existing = conn.execute(
+                    "SELECT source, status FROM concept_assignments WHERE assignment_id = ?",
+                    (a.assignment_id,),
+                ).fetchone()
+                if existing and existing["source"] == "editorial_approved" and a.source == "model_suggested":
+                    continue
+                conn.execute(
+                    """
+                    INSERT INTO concept_assignments (
+                        assignment_id, document_id, url, concept_id, source,
+                        confidence, evidence_terms_json, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(assignment_id) DO UPDATE SET
+                        confidence=excluded.confidence,
+                        evidence_terms_json=excluded.evidence_terms_json,
+                        status=CASE WHEN concept_assignments.source='editorial_approved'
+                                    THEN concept_assignments.status ELSE excluded.status END
+                    """,
+                    (
+                        a.assignment_id,
+                        a.document_id,
+                        a.url,
+                        a.concept_id,
+                        a.source,
+                        a.confidence,
+                        json.dumps(a.evidence_terms, ensure_ascii=False),
+                        a.status,
+                    ),
+                )
+        return len(assignments)
+
+    def list_concept_assignments(self, source: str | None = None) -> list[dict[str, Any]]:
+        where_sql = "WHERE source = ?" if source else ""
+        params = [source] if source else []
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM concept_assignments {where_sql} ORDER BY url, confidence DESC",
+                params,
+            ).fetchall()
+            out = []
+            for r in rows:
+                d = dict(r)
+                d["evidence_terms"] = json.loads(d.pop("evidence_terms_json"))
+                out.append(d)
+            return out

@@ -14,6 +14,8 @@ from urllib.parse import urlparse
 
 import pandas as pd
 
+from archdecision.domain.identity import reconcile_document_id
+from archdecision.domain.models import PresentationRole
 from archdecision.ingest.sections import (
     compute_section_uid,
     compute_text_hash,
@@ -22,6 +24,22 @@ from archdecision.ingest.sections import (
     normalize_text,
 )
 from archdecision.schemas import LinkEdgeRecord, PageRecord, SectionRecord
+
+VALID_PRESENTATION_ROLES: set[str] = {
+    "topic_hub",
+    "editorial_collection",
+    "step_by_step_journey",
+    "facet",
+    "guide",
+    "checklist",
+    "case_study",
+    "comparison",
+    "pricing",
+    "service",
+    "support",
+    "conversion_form",
+    "glossary",
+}
 
 
 def _read_csv_flexible(path: Path) -> pd.DataFrame:
@@ -180,9 +198,19 @@ def ingest_screaming_frog_export(
                 )
 
         biz = biz_map.get(url, {})
+        c_hash = compute_text_hash(f"{title} {h1} {editorial_text}")
+        doc_id = reconcile_document_id(
+            url=url,
+            canonical_url=canonical,
+            content_hash=c_hash,
+        )
+        pres_role: PresentationRole = (
+            page_role if page_role in VALID_PRESENTATION_ROLES else "guide"  # type: ignore[assignment]
+        )
         pages.append(
             PageRecord(
                 snapshot_id=snapshot_id,
+                document_id=doc_id,
                 url=url,
                 canonical_url=canonical,
                 http_status=status,
@@ -192,12 +220,13 @@ def ingest_screaming_frog_export(
                 h1=h1,
                 template=template,
                 page_role=page_role,
+                presentation_role=pres_role,
                 cluster_id=cluster_id,
                 click_depth=depth,
                 inlinks_count=inlinks,
                 outlinks_count=outlinks,
                 word_count=words,
-                content_hash=compute_text_hash(f"{title} {h1} {editorial_text}"),
+                content_hash=c_hash,
                 editorial_text=editorial_text,
                 offer_name=str(biz.get("offer_name", "")),
                 segment=str(biz.get("segment", "b2b") or "b2b"),

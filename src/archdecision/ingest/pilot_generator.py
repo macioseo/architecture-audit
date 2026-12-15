@@ -18,8 +18,9 @@ from typing import Any
 
 import pandas as pd
 
+from archdecision.domain.models import ConceptAssignment, TaxonomyConcept
 from archdecision.ingest.sections import compute_section_uid, extract_sections_from_html
-from archdecision.schemas import EvaluationLabelRecord
+from archdecision.schemas import EvaluationLabelRecord, PageRecord
 
 BASE_DOMAIN = "consultoriaseo-piloto.com.br"
 BASE_URL = f"https://{BASE_DOMAIN}"
@@ -1081,3 +1082,101 @@ def _build_pilot_labels(
             )
 
     return labels
+
+
+def build_pilot_taxonomy(pages: list[PageRecord]) -> tuple[list[TaxonomyConcept], list[ConceptAssignment]]:
+    """Constrói vocabulário controlado SKOS mínimo + atribuições editoriais aprovadas do piloto."""
+    concepts = [
+        TaxonomyConcept(
+            concept_id="con_seo_tecnico",
+            pref_label="SEO Técnico",
+            alt_labels=["auditoria seo técnica", "rastreamento", "indexação", "googlebot"],
+            broader_ids=[],
+            related_ids=["con_migracao_wp", "con_core_web_vitals", "con_arquitetura_links"],
+            editorial_owner="José SEO Ayres",
+            status="approved",
+            hub_url=f"{BASE_URL}/guias/auditoria-seo-tecnica-completa",
+        ),
+        TaxonomyConcept(
+            concept_id="con_migracao_wp",
+            pref_label="Migração WordPress",
+            alt_labels=["migração wordpress", "troca de domínio", "redirects 301", "subpasta"],
+            broader_ids=["con_seo_tecnico"],
+            related_ids=["con_arquitetura_links"],
+            editorial_owner="José SEO Ayres",
+            status="approved",
+            hub_url=f"{BASE_URL}/guias/migracao-wordpress-sem-perder-trafego",
+        ),
+        TaxonomyConcept(
+            concept_id="con_core_web_vitals",
+            pref_label="Core Web Vitals",
+            alt_labels=["lcp", "inp", "cls", "crux", "tempo de carregamento"],
+            broader_ids=["con_seo_tecnico"],
+            related_ids=[],
+            editorial_owner="José SEO Ayres",
+            status="approved",
+            hub_url=f"{BASE_URL}/checklists/otimizacao-core-web-vitals",
+        ),
+        TaxonomyConcept(
+            concept_id="con_arquitetura_links",
+            pref_label="Arquitetura e Linkagem Interna",
+            alt_labels=["silos", "hubs temáticos", "linkagem interna", "governança editorial"],
+            broader_ids=["con_seo_tecnico"],
+            related_ids=["con_medicao_seo"],
+            editorial_owner="Marina Costa",
+            status="approved",
+            hub_url=f"{BASE_URL}/guias/arquitetura-silos-linkagem-interna",
+        ),
+        TaxonomyConcept(
+            concept_id="con_medicao_seo",
+            pref_label="Medição GSC e GA4",
+            alt_labels=["bigquery", "search console", "ga4", "cliques internos"],
+            broader_ids=["con_seo_tecnico"],
+            related_ids=["con_arquitetura_links"],
+            editorial_owner="José SEO Ayres",
+            status="approved",
+            hub_url=f"{BASE_URL}/guias/medicao-gsc-ga4-bigquery",
+        ),
+    ]
+
+    # Atribui classificação editorial aprovada para os núcleos principais (deixando propositalmente
+    # algumas páginas sem atribuição editorial para exercitar o detector de desacordos SKOS × Modelo)
+    editorial_map: dict[str, str] = {
+        f"{BASE_URL}/guias/migracao-wordpress-sem-perder-trafego": "con_migracao_wp",
+        f"{BASE_URL}/checklists/validacao-redirects-301": "con_migracao_wp",
+        f"{BASE_URL}/cases/migracao-ecommerce-b2b-recuperacao": "con_migracao_wp",
+        f"{BASE_URL}/comparativos/migracao-dominio-vs-subpasta": "con_migracao_wp",
+        f"{BASE_URL}/servicos/migracao-seo-wordpress": "con_migracao_wp",
+        f"{BASE_URL}/guias/auditoria-seo-tecnica-completa": "con_seo_tecnico",
+        f"{BASE_URL}/quanto-custa-auditoria-seo": "con_seo_tecnico",
+        f"{BASE_URL}/servicos/auditoria-seo-tecnica": "con_seo_tecnico",
+        f"{BASE_URL}/checklists/otimizacao-core-web-vitals": "con_core_web_vitals",
+        f"{BASE_URL}/cases/reducao-lcp-portal-conteudo": "con_core_web_vitals",
+        f"{BASE_URL}/guias/arquitetura-silos-linkagem-interna": "con_arquitetura_links",
+        f"{BASE_URL}/comparativos/silos-rigidos-vs-hubs-tematicos": "con_arquitetura_links",
+        f"{BASE_URL}/cases/reestruturacao-links-saas-b2b": "con_arquitetura_links",
+        f"{BASE_URL}/servicos/arquitetura-seo-conteudo": "con_arquitetura_links",
+        # /guias/medicao-gsc-ga4-bigquery e /suporte/erros-rastreamento-servidor ficam propositalmente
+        # sem atribuição editorial para o auditor detectar 'missing_editorial_classification'
+    }
+
+    assignments: list[ConceptAssignment] = []
+    for p in pages:
+        cid = editorial_map.get(p.url)
+        if not cid:
+            continue
+        aid = "asg_" + hashlib.sha1(f"{p.document_id}|{cid}|editorial".encode("utf-8")).hexdigest()[:12]
+        assignments.append(
+            ConceptAssignment(
+                assignment_id=aid,
+                document_id=p.document_id or p.url,
+                url=p.url,
+                concept_id=cid,
+                source="editorial_approved",
+                confidence=1.0,
+                evidence_terms=["curadoria_editorial"],
+                status="accepted",
+            )
+        )
+    return concepts, assignments
+
