@@ -190,7 +190,7 @@ No GA4: **Relatórios → Engajamento → Páginas de destino** (mesma janela da
 > Não tente exportar o PDF do *Path Exploration* do GA4. Faça este relatório de 2 minutos:
 1. No GA4, abra **Explorar → Em branco (Forma Livre)**.
 2. Adicione as dimensões: **`Page referrer`** (Origem da página) e **`Page path and screen class`** (Caminho da página).
-3. Adicione as métricas: **`Views`** (Visualizações), **`Key events`** (Eventos-chave) e **`Bounce rate`** (Taxa de rejeição).
+3. Adicione as métricas: **`Views`** (Visualizações), **`Key events`** (Eventos principais) e **`Bounce rate`** (Taxa de rejeição).
 4. Arraste `Page referrer` e `Page path and screen class` para **Linhas** e as 3 métricas para **Valores**.
 5. Em **Filtros**, adicione: `Page referrer` **contém** `acme.com.br` (assim saem acessos externos e ficam só transições internas!).
 6. Clique no ícone de **Exportar → CSV** e salve como `navigation_transitions.csv`.  

@@ -571,7 +571,7 @@ python -m archdecision.cli --client "Acme" --period "2026-12" init-audit --domai
         <ol>
           <li><strong>Screaming Frog:</strong> ative <em>JavaScript Rendering</em> se o site depender de JS; em <strong>Config → Spider → Extraction</strong> marque <strong>Store HTML</strong>; exporte <code>internal_html.csv</code> (Internal → HTML) e <code>all_inlinks.csv</code> (Bulk Export → Links → All Inlinks).</li>
           <li><strong>GSC + GA4 (Recorte Top 100 GSC ∪ Top 100 GA4 ∪ Money Pages):</strong> exporte usando exatamente a mesma janela de datas em <code>gsc_pages.csv</code> e <code>ga4_landing_pages.csv</code>.</li>
-          <li><strong>Fluxo de Navegação sem BigQuery (<code>navigation_transitions.csv</code>):</strong> no GA4, vá em <em>Explorar → Forma Livre</em>, adicione dimensões <code>Page referrer</code> + <code>Page path and screen class</code>, métricas <code>Views</code>, <code>Key events</code>, <code>Bounce rate</code> e filtre <code>Page referrer</code> contendo o domínio do cliente.</li>
+          <li><strong>Fluxo de Navegação sem BigQuery (<code>navigation_transitions.csv</code>):</strong> no GA4, vá em <em>Explorar → Forma Livre</em>, adicione dimensões <code>Page referrer</code> + <code>Page path and screen class</code>, métricas <code>Views</code> (Visualizações), <code>Key events</code> (Eventos principais), <code>Bounce rate</code> (Taxa de rejeição) e filtre <code>Page referrer</code> contendo o domínio do cliente.</li>
           <li><strong>Snapshots HTML (Recomendado):</strong> no Screaming Frog use <strong>Bulk Export → Web → All Page Source</strong> para salvar em <code>raw\html_snapshots\</code> e rode <code>archdecision build-html-manifest --raw ...</code>. Se esqueceu de marcar <em>Store HTML</em>, rode <code>archdecision fetch-htmls --raw ... --max-urls 150</code> para baixar apenas as URLs prioritárias (com proteção anti-SSRF) e gerar <code>raw\html_manifest.json</code> automaticamente:</li>
         </ol>
         <div class="code-wrap">
@@ -680,7 +680,7 @@ python -m archdecision.cli --client "Acme" --period "2026-12" verify-html --inte
         </div>
         <ul>
           <li><strong>Dias 1–7:</strong> confirmar <code>"passed": true</code> e primeiros cliques na transição (GA4/GTM).</li>
-          <li><strong>Dias 14–28:</strong> rodar novo crawl/export e comparar impressões, cliques (GSC) e eventos-chave (GA4).</li>
+          <li><strong>Dias 14–28:</strong> rodar novo crawl/export e comparar impressões, cliques (GSC) e eventos principais (GA4).</li>
         </ul>
       </section>
 

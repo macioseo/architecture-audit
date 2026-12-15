@@ -77,7 +77,7 @@ def ingest_navigation_transitions(
     c_tgt = _pick_col(df, ["target_url", "to_url", "pagePath", "Page path", "Page path and screen class", "Caminho da página"])
     c_cnt = _pick_col(df, ["transitions_count", "transitions", "screenPageViews", "Views", "Visualizações", "event_count", "sessions"])
     c_rate = _pick_col(df, ["transition_rate"])
-    c_ke = _pick_col(df, ["downstream_key_events", "key_events", "Key events", "Eventos-chave", "conversions"])
+    c_ke = _pick_col(df, ["downstream_key_events", "key_events", "Key events", "Eventos principais", "Eventos-chave", "conversions"])
     c_br = _pick_col(df, ["target_bounce_rate", "bounce_rate", "Bounce rate", "Taxa de rejeição"])
     c_stype = _pick_col(df, ["source_type"])
 
