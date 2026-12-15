@@ -32,6 +32,11 @@ from archdecision.domain.taxonomy import suggest_concept_assignments
 from archdecision.eval.ablation import run_ablation_benchmark
 from archdecision.eval.model_benchmark import compare_embedding_models
 from archdecision.ingest.behavior import join_gsc_ga4_at_url_period
+from archdecision.ingest.html_snapshots import (
+    build_html_manifest_from_dir,
+    collect_priority_urls,
+    fetch_html_snapshots,
+)
 from archdecision.ingest.navigation_flows import (
     cross_check_offered_vs_observed_paths,
     ingest_navigation_transitions,
@@ -517,6 +522,14 @@ def main(argv: list[str] | None = None) -> None:
     p_del = sub.add_parser("export-deliverables", help="Gera pacote executivo (Google Docs MD, DOCX, Guia, Jira, PPTX)")
     p_del.add_argument("--snapshot", default="pilot_v2")
 
+    p_man = sub.add_parser("build-html-manifest", help="Gera html_manifest.json a partir de raw/html_snapshots/*.html")
+    p_man.add_argument("--raw-dir", default=None, help="Pasta raw (padrão: <cliente>/Arquitetura/<ano-mes>/raw)")
+
+    p_fhtml = sub.add_parser("fetch-htmls", help="Baixa HTMLs do recorte prioritário (anti-SSRF) e gera html_manifest.json")
+    p_fhtml.add_argument("--raw-dir", default=None, help="Pasta raw (padrão: <cliente>/Arquitetura/<ano-mes>/raw)")
+    p_fhtml.add_argument("--money-pages", default="", help="URLs de valor separadas por vírgula")
+    p_fhtml.add_argument("--max-urls", type=int, default=150)
+
     p_srv = sub.add_parser("serve", help="Inicia servidor Web UI (FastAPI/Starlette)")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8088)
@@ -709,6 +722,14 @@ def main(argv: list[str] | None = None) -> None:
         ints = [InterventionRecord(**r) for r in ledger.list_interventions(snapshot_id=args.snapshot, limit=500)]
         out = export_deliverables_bundle(store.snapshot_dir(args.snapshot) / "deliverables", arch_map, ints)
         print(json.dumps(out, indent=2, ensure_ascii=False))
+    elif args.command == "build-html-manifest":
+        rdir = Path(args.raw_dir) if args.raw_dir else raw_root
+        print(json.dumps(build_html_manifest_from_dir(rdir), indent=2, ensure_ascii=False))
+    elif args.command == "fetch-htmls":
+        rdir = Path(args.raw_dir) if args.raw_dir else raw_root
+        extra = [u.strip() for u in (args.money_pages or "").split(",") if u.strip()]
+        urls = collect_priority_urls(rdir, extra_urls=extra, max_urls=args.max_urls)
+        print(json.dumps(fetch_html_snapshots(rdir, urls=urls, max_urls=args.max_urls), indent=2, ensure_ascii=False))
     elif args.command == "serve":
         import uvicorn
         from archdecision.web.api import create_app
