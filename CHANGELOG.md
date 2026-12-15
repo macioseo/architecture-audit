@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.5.0] — 2026-12-15 (Etapa E)
+
+### Adicionado
+- **Auditoria de Arquitetura de URLs, Facetas e Redirects (`domain/url_architecture.py`):** detecta letras maiúsculas, inconsistências de trailing slash, parâmetros de tracking, facetas indexáveis com 0 impressões/cliques (*crawl waste*), links internos para 3xx/4xx e cadeias de redirecionamento.
+- **Auditoria de HTML Semântico e Schema.org (`adapters/html_semantics_schema.py`):** valida `<html lang>`, landmarks (`main`, `nav`, `header`, `footer`), unicidade de `<h1>`, saltos na hierarquia de headings, links não rastreáveis (`#`, `javascript:`, `onclick`), sintaxe JSON-LD, `@type`s declarados e consistência entre `author` no Schema e texto visível.
+- **Integração no Mapa da Arquitetura (`pipeline/audit_artifacts.py` + `cli.py`):** `architecture_map.json/.md` agora reporta saúde de URLs/Facetas e HTML/Schema.org.
+- **Testes:** `tests/test_v05_url_html_schema_audit.py` (**25 passed** no total).
+
 ## [0.4.0] — 2026-12-15 (Etapa D)
 
 ### Adicionado
