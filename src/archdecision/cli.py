@@ -25,6 +25,11 @@ from archdecision.domain.models import DetectedCluster, DocumentRecord
 from archdecision.domain.taxonomy import suggest_concept_assignments
 from archdecision.eval.ablation import run_ablation_benchmark
 from archdecision.ingest.behavior import join_gsc_ga4_at_url_period
+from archdecision.ingest.jobs_portal_pilot import (
+    JOBS_DOMAIN,
+    build_jobs_portal_taxonomy,
+    generate_jobs_portal_dataset,
+)
 from archdecision.ingest.pilot_generator import BASE_DOMAIN, build_pilot_taxonomy, generate_pilot_dataset
 from archdecision.ingest.screaming_frog import ingest_screaming_frog_export
 from archdecision.pipeline.audit_artifacts import build_architecture_map, export_audit_artifacts
@@ -221,6 +226,112 @@ def run_seed_pilot(
     }
 
 
+def run_jobs_pilot(
+    root: Path,
+    snapshot_id: str = "jobs_v1",
+    embedding_backend: str = "tfidf_svd",
+    reranker_backend: str = "feature_next_step",
+) -> dict:
+    raw_root, proc_root, db_path = _default_paths(root)
+    raw_dir = raw_root / snapshot_id
+    generate_jobs_portal_dataset(raw_dir)
+
+    pages, sections, edges, sf_df = ingest_screaming_frog_export(snapshot_id, raw_dir)
+    behavior = join_gsc_ga4_at_url_period(
+        site_domain=JOBS_DOMAIN,
+        gsc_csv_path=raw_dir / "gsc_pages.csv",
+        ga4_csv_path=raw_dir / "ga4_landing_pages.csv",
+        period_start="2026-11-01",
+        period_end="2026-11-30",
+    )
+
+    store = AnalyticalStore(proc_root)
+    store.save_snapshot_data(snapshot_id, pages, sections, edges, behavior, sf_df)
+    emb_provider = create_embedding_provider(embedding_backend)
+    reranker = create_reranker(reranker_backend)
+    retriever = HybridNextStepRetriever(pages, sections, emb_provider, reranker)
+
+    ledger = GovernanceLedger(db_path)
+    ledger.register_snapshot(
+        snapshot_id=snapshot_id,
+        site_domain=JOBS_DOMAIN,
+        source_system="jobs_portal_pilot_screaming_frog",
+        extraction_version="v2.0",
+        embedding_model_id=emb_provider.model_id,
+        reranker_model_id=reranker.model_id,
+        notes="Cenário Portal de Vagas: topic_hub + facet(noindex) + editorial_collection + step_by_step_journey.",
+    )
+    docs = [
+        DocumentRecord(
+            document_id=p.document_id,
+            site_domain=JOBS_DOMAIN,
+            canonical_url=p.canonical_url or p.url,
+            current_url=p.url,
+            presentation_role=p.presentation_role,
+            first_seen_snapshot=snapshot_id,
+            latest_snapshot=snapshot_id,
+            latest_content_hash=p.content_hash,
+            known_urls=[p.url],
+        )
+        for p in pages
+        if p.document_id
+    ]
+    ledger.upsert_documents(docs)
+
+    concepts, editorial_assignments = build_jobs_portal_taxonomy(pages)
+    suggested_assignments = suggest_concept_assignments(pages, concepts)
+    ledger.upsert_taxonomy_concepts(concepts)
+    ledger.upsert_concept_assignments(editorial_assignments)
+    ledger.upsert_concept_assignments(suggested_assignments)
+
+    engine = DecisionEngine(
+        snapshot_id=snapshot_id,
+        site_domain=JOBS_DOMAIN,
+        pages=pages,
+        sections=sections,
+        edges=edges,
+        behavior=behavior,
+        retriever=retriever,
+    )
+    queue = engine.generate_queue(modes=("seo", "ux"))
+    interventions_saved = ledger.upsert_interventions(queue)
+    three_maps = engine.audit_three_maps()
+    detected_clusters = [
+        DetectedCluster(
+            cluster_id=c["cluster_id"],
+            label=c["cluster_id"].replace("cluster_", "").replace("_", " ").title(),
+            member_urls=[u["url"] for u in c["published_urls"]],
+            disagreement_notes=c["disagreements"],
+        )
+        for c in three_maps.get("clusters", [])
+    ]
+    arch_map = build_architecture_map(
+        snapshot_id=snapshot_id,
+        site_domain=JOBS_DOMAIN,
+        pages=pages,
+        edges=edges,
+        behavior=behavior,
+        three_maps=three_maps,
+        concepts=concepts,
+        editorial_assignments=editorial_assignments,
+        suggested_assignments=suggested_assignments,
+        detected_clusters=detected_clusters,
+    )
+    artifact_paths = export_audit_artifacts(
+        output_dir=store.snapshot_dir(snapshot_id) / "artifacts",
+        arch_map=arch_map,
+        interventions=queue,
+    )
+    return {
+        "snapshot_id": snapshot_id,
+        "site_domain": JOBS_DOMAIN,
+        "pages": len(pages),
+        "interventions_generated": interventions_saved,
+        "presentation_roles": arch_map["summary"]["presentation_roles"],
+        "audit_artifacts": artifact_paths,
+    }
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="archdecision",
@@ -233,6 +344,11 @@ def main(argv: list[str] | None = None) -> None:
     p_seed.add_argument("--snapshot", default="pilot_v1")
     p_seed.add_argument("--embedding", default="tfidf_svd")
     p_seed.add_argument("--reranker", default="feature_next_step")
+
+    p_jobs = sub.add_parser("seed-jobs-pilot", help="Gera cenário Portal de Vagas (GOV.UK + SKOS + Facetas)")
+    p_jobs.add_argument("--snapshot", default="jobs_v1")
+    p_jobs.add_argument("--embedding", default="tfidf_svd")
+    p_jobs.add_argument("--reranker", default="feature_next_step")
 
     p_ing = sub.add_parser("ingest-sf", help="Ingere exports reais do Screaming Frog + GSC/GA4")
     p_ing.add_argument("--snapshot", required=True)
@@ -265,6 +381,9 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.command == "seed-pilot":
         res = run_seed_pilot(root, args.snapshot, args.embedding, args.reranker)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif args.command == "seed-jobs-pilot":
+        res = run_jobs_pilot(root, args.snapshot, args.embedding, args.reranker)
         print(json.dumps(res, indent=2, ensure_ascii=False))
     elif args.command == "ingest-sf":
         raw_dir = Path(args.raw_dir)
