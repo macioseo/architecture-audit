@@ -8,17 +8,22 @@ from archdecision.retrieval.embeddings import EmbeddingProvider, create_embeddin
 from archdecision.retrieval.reranker import NextStepReranker, create_reranker
 from archdecision.storage.analytical import AnalyticalStore
 from archdecision.storage.ledger import GovernanceLedger
+from .bigquery_export import export_bigquery_ndjson
+from .postgres_pgvector import PostgresPgvectorRepository, format_pgvector_literal
 
 __all__ = [
     "AnalyticalStore",
     "EmbeddingProvider",
     "GovernanceLedger",
     "NextStepReranker",
+    "PostgresPgvectorRepository",
     "compute_section_uid",
     "create_embedding_provider",
     "create_reranker",
+    "export_bigquery_ndjson",
     "export_evidence_pack",
     "extract_sections_from_html",
+    "format_pgvector_literal",
     "import_llm_annotations",
     "ingest_screaming_frog_export",
     "join_gsc_ga4_at_url_period",

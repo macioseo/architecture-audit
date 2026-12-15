@@ -19,11 +19,13 @@ import argparse
 import json
 from pathlib import Path
 
+from archdecision.adapters.bigquery_export import export_bigquery_ndjson
 from archdecision.decisions.antigravity_bridge import export_evidence_pack, import_llm_annotations
 from archdecision.decisions.engine import DecisionEngine
 from archdecision.domain.models import DetectedCluster, DocumentRecord
 from archdecision.domain.taxonomy import suggest_concept_assignments
 from archdecision.eval.ablation import run_ablation_benchmark
+from archdecision.eval.model_benchmark import compare_embedding_models
 from archdecision.ingest.behavior import join_gsc_ga4_at_url_period
 from archdecision.ingest.jobs_portal_pilot import (
     JOBS_DOMAIN,
@@ -371,6 +373,16 @@ def main(argv: list[str] | None = None) -> None:
     p_ver.add_argument("--html-file", default=None)
     p_ver.add_argument("--live", action="store_true")
 
+    p_bm = sub.add_parser("benchmark-models", help="Compara múltiplos backends de embedding na amostra rotulada")
+    p_bm.add_argument("--snapshot", default="pilot_v2")
+    p_bm.add_argument("--backends", default="tfidf_svd")
+    p_bm.add_argument("--reranker", default="feature_next_step")
+    p_bm.add_argument("--split", default="test")
+
+    p_bq = sub.add_parser("export-bigquery", help="Exporta snapshot e intervenções em NDJSON para BigQuery")
+    p_bq.add_argument("--snapshot", default="pilot_v2")
+    p_bq.add_argument("--output-dir", default=None)
+
     p_srv = sub.add_parser("serve", help="Inicia servidor Web UI (FastAPI/Starlette)")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8088)
@@ -432,6 +444,37 @@ def main(argv: list[str] | None = None) -> None:
             details=out["details"],
         )
         print(json.dumps({"verification_id": vid, **out}, indent=2, ensure_ascii=False))
+    elif args.command == "benchmark-models":
+        store = AnalyticalStore(proc_root)
+        ledger = GovernanceLedger(db_path)
+        pages = store.load_pages(args.snapshot)
+        sections = store.load_sections(args.snapshot)
+        sf_baseline = store.load_sf_baseline(args.snapshot)
+        labels = ledger.list_labels(split="all", limit=1000)
+        backends = [b.strip() for b in args.backends.split(",") if b.strip()]
+        res = compare_embedding_models(
+            pages=pages,
+            sections=sections,
+            labels=labels,
+            sf_baseline=sf_baseline,
+            backends=backends,
+            reranker_backend=args.reranker,
+            split=args.split,
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif args.command == "export-bigquery":
+        store = AnalyticalStore(proc_root)
+        ledger = GovernanceLedger(db_path)
+        pages = store.load_pages(args.snapshot)
+        edges = store.load_edges(args.snapshot)
+        behavior = store.load_behavior(args.snapshot)
+        from archdecision.schemas import InterventionRecord
+
+        raw_ints = ledger.list_interventions(snapshot_id=args.snapshot, limit=500)
+        ints = [InterventionRecord(**r) for r in raw_ints]
+        out_dir = Path(args.output_dir) if args.output_dir else (store.snapshot_dir(args.snapshot) / "bigquery_ndjson")
+        files = export_bigquery_ndjson(out_dir, args.snapshot, pages, edges, behavior, ints)
+        print(json.dumps({"snapshot_id": args.snapshot, "files": files}, indent=2, ensure_ascii=False))
     elif args.command == "serve":
         import uvicorn
         from archdecision.web.api import create_app
