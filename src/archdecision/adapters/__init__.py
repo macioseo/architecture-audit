@@ -9,6 +9,7 @@ from archdecision.retrieval.reranker import NextStepReranker, create_reranker
 from archdecision.storage.analytical import AnalyticalStore
 from archdecision.storage.ledger import GovernanceLedger
 from .bigquery_export import export_bigquery_ndjson
+from .html_semantics_schema import audit_html_snapshots_directory, audit_single_html_document
 from .postgres_pgvector import PostgresPgvectorRepository, format_pgvector_literal
 
 __all__ = [
@@ -17,6 +18,8 @@ __all__ = [
     "GovernanceLedger",
     "NextStepReranker",
     "PostgresPgvectorRepository",
+    "audit_html_snapshots_directory",
+    "audit_single_html_document",
     "compute_section_uid",
     "create_embedding_provider",
     "create_reranker",

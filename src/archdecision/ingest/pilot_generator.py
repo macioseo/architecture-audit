@@ -26,20 +26,38 @@ BASE_DOMAIN = "consultoriaseo-piloto.com.br"
 BASE_URL = f"https://{BASE_DOMAIN}"
 
 
-def _build_html(title: str, h1: str, sections: list[tuple[str, str]], nav_links: list[tuple[str, str]]) -> str:
+def _build_html(
+    title: str,
+    h1: str,
+    sections: list[tuple[str, str]],
+    nav_links: list[tuple[str, str]],
+    author_name: str = "",
+    status: int = 200,
+) -> str:
     nav_html = "".join(f'<a href="{u}">{lbl}</a>' for u, lbl in nav_links)
     body_blocks = []
     for heading, para_html in sections:
         body_blocks.append(f"<section><h2>{heading}</h2><p>{para_html}</p></section>")
+    author_block = f'<p class="byline">Autor: {author_name}</p>' if author_name else ""
+    jsonld_tag = ""
+    if status == 200 and author_name:
+        payload = {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            "headline": h1,
+            "author": {"@type": "Person", "name": author_name},
+            "dateModified": "2026-11-20",
+        }
+        jsonld_tag = f'<script type="application/ld+json">{json.dumps(payload, ensure_ascii=False)}</script>'
     footer_html = (
         f'<footer><a href="{BASE_URL}/orcamento-diagnostico">Solicitar orçamento</a>'
         f'<a href="{BASE_URL}/servicos/auditoria-seo-tecnica">Auditoria SEO</a></footer>'
     )
     return (
         f"<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">"
-        f"<title>{title}</title></head><body>"
+        f"<title>{title}</title>{jsonld_tag}</head><body>"
         f"<header><nav>{nav_html}</nav></header>"
-        f"<main><article><h1>{h1}</h1>{''.join(body_blocks)}</article></main>"
+        f"<main><article><h1>{h1}</h1>{author_block}{''.join(body_blocks)}</article></main>"
         f"{footer_html}</body></html>"
     )
 
@@ -629,7 +647,15 @@ def generate_pilot_dataset(raw_dir: str | Path) -> dict[str, Any]:
     for idx, item in enumerate(catalog):
         url = f"{BASE_URL}{item['slug']}"
         fname = f"page_{idx:02d}_{item['slug'].strip('/').replace('/', '_')}.html"
-        html_content = _build_html(item["title"], item["h1"], item["sections"], nav_links)
+        author_name = item["biz"][4] if len(item["biz"]) > 4 else ""
+        html_content = _build_html(
+            item["title"],
+            item["h1"],
+            item["sections"],
+            nav_links,
+            author_name=author_name,
+            status=item["status"],
+        )
         (html_dir / fname).write_text(html_content, encoding="utf-8")
         html_manifest[url] = f"html_snapshots/{fname}"
 

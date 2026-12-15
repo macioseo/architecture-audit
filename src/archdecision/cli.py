@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 
 from archdecision.adapters.bigquery_export import export_bigquery_ndjson
+from archdecision.adapters.html_semantics_schema import audit_html_snapshots_directory
 from archdecision.decisions.antigravity_bridge import export_evidence_pack, import_llm_annotations
 from archdecision.decisions.engine import DecisionEngine
 from archdecision.domain.models import DetectedCluster, DocumentRecord
@@ -178,6 +179,7 @@ def run_seed_pilot(
         for c in three_maps.get("clusters", [])
     ]
 
+    html_schema_audit = audit_html_snapshots_directory(raw_dir)
     arch_map = build_architecture_map(
         snapshot_id=snapshot_id,
         site_domain=BASE_DOMAIN,
@@ -189,6 +191,7 @@ def run_seed_pilot(
         editorial_assignments=editorial_assignments,
         suggested_assignments=suggested_assignments,
         detected_clusters=detected_clusters,
+        html_schema_audit=html_schema_audit,
     )
     artifact_paths = export_audit_artifacts(
         output_dir=store.snapshot_dir(snapshot_id) / "artifacts",
@@ -307,6 +310,7 @@ def run_jobs_pilot(
         )
         for c in three_maps.get("clusters", [])
     ]
+    html_schema_audit = audit_html_snapshots_directory(raw_dir)
     arch_map = build_architecture_map(
         snapshot_id=snapshot_id,
         site_domain=JOBS_DOMAIN,
@@ -318,6 +322,7 @@ def run_jobs_pilot(
         editorial_assignments=editorial_assignments,
         suggested_assignments=suggested_assignments,
         detected_clusters=detected_clusters,
+        html_schema_audit=html_schema_audit,
     )
     artifact_paths = export_audit_artifacts(
         output_dir=store.snapshot_dir(snapshot_id) / "artifacts",

@@ -24,6 +24,7 @@ from typing import Any
 from archdecision.domain.models import ConceptAssignment, DetectedCluster, TaxonomyConcept
 from archdecision.domain.security import sanitize_csv_cell
 from archdecision.domain.taxonomy import audit_taxonomy_disagreements
+from archdecision.domain.url_architecture import audit_url_architecture_and_facets
 from archdecision.schemas import BehavioralRecord, InterventionRecord, LinkEdgeRecord, PageRecord
 
 EDITORIAL_ZONES = {"content", "main", "article", "editorial"}
@@ -50,6 +51,7 @@ def build_architecture_map(
     editorial_assignments: list[ConceptAssignment],
     suggested_assignments: list[ConceptAssignment],
     detected_clusters: list[DetectedCluster],
+    html_schema_audit: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     beh_by_url = {b.landing_url: b for b in behavior}
     editorial_in: dict[str, int] = defaultdict(int)
@@ -114,6 +116,11 @@ def build_architecture_map(
         suggested_assignments=suggested_assignments,
         detected_clusters=detected_clusters,
     )
+    url_facet_audit = audit_url_architecture_and_facets(
+        pages=pages,
+        edges=edges,
+        behavior=behavior,
+    )
 
     return {
         "snapshot_id": snapshot_id,
@@ -125,9 +132,13 @@ def build_architecture_map(
             "strategic_pages_without_editorial_links": sum(
                 1 for r in strategic_findability if r["editorial_inlinks"] == 0
             ),
+            "redirect_or_broken_inlinks_count": url_facet_audit["redirect_or_broken_inlinks_count"],
+            "facet_indexable_waste_count": url_facet_audit["facet_indexable_waste_count"],
         },
         "question_1_strategic_findability": strategic_findability,
         "taxonomy_vs_classification_vs_clusters": taxonomy_audit,
+        "url_architecture_and_facets": url_facet_audit,
+        "html_semantics_and_schema": html_schema_audit or {"available": False},
         "three_maps": three_maps,
     }
 
@@ -178,6 +189,30 @@ def render_architecture_map_markdown(arch_map: dict[str, Any]) -> str:
             lines.append(
                 f"- **{c['label']}** (`{c['cluster_id']}`): mistura {c['approved_concepts_mixed']} — {c['note']}"
             )
+
+    url_aud = arch_map.get("url_architecture_and_facets", {})
+    if url_aud:
+        lines.extend(
+            [
+                "",
+                "## Arquitetura de URLs, Facetas & Cadeias de Redirecionamento",
+                f"- Links internos apontando para destinos não-200 (3xx/4xx): **{url_aud.get('redirect_or_broken_inlinks_count', 0)}**",
+                f"- Facetas indexáveis sem demanda orgânica (risco de crawl waste): **{url_aud.get('facet_indexable_waste_count', 0)}**",
+                f"- URLs com letras maiúsculas: **{url_aud.get('uppercase_urls_count', 0)}** · Cadeias 3xx: **{url_aud.get('redirect_chains_count', 0)}**",
+            ]
+        )
+
+    html_aud = arch_map.get("html_semantics_and_schema", {})
+    if html_aud.get("available"):
+        lines.extend(
+            [
+                "",
+                "## HTML Semântico & Schema.org (JSON-LD)",
+                f"- HTMLs auditados: **{html_aud['pages_audited']}** · Sem Schema.org (JSON-LD): **{html_aud['pages_without_schema']}**",
+                f"- Páginas com salto de heading (`h1->h3/h4`): **{html_aud['pages_with_heading_skips']}** · Com links não rastreáveis (`#`/JS): **{html_aud['pages_with_uncrawlable_links']}**",
+                f"- Tipos Schema.org encontrados: `{json.dumps(html_aud.get('schema_types_distribution', {}), ensure_ascii=False)}`",
+            ]
+        )
 
     return "\n".join(lines) + "\n"
 
