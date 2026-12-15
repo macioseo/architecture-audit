@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.6.0] — 2026-12-15 (Etapa F)
+
+### Adicionado
+- **Render Diff JS vs HTML, ARIA & Ergonomia (`adapters/browser_ux_audit.py`):**
+  - `compute_render_diff` calcula delta de palavras, links e headings renderizados apenas via JS (`low`/`medium`/`high`).
+  - `evaluate_fitts_and_aria_elements` identifica alvos abaixo de `24px` (WCAG 2.5.8) / `44px` (Lei de Fitts), elementos clicáveis inacessíveis por teclado e violações `axe-core`.
+  - `sample_url_with_playwright` + CLI `audit-template-live` protegidos por guarda anti-SSRF.
+- **Core Web Vitals de Campo (`adapters/crux_client.py`):** classifica LCP, INP e CLS pelos limiares oficiais do Google via `crux_metrics.csv` ou CrUX API oficial (com anti-SSRF).
+- **Integração no Mapa da Arquitetura (`pipeline/audit_artifacts.py` + `cli.py`):** `architecture_map.json/.md` reporta dependência de JS, alvos/ARIA por template e status CrUX.
+- **Testes:** `tests/test_v06_render_ux_crux.py` (**32 passed** no total).
+
 ## [0.5.1] — 2026-12-15 (Etapa E.1)
 
 ### Adicionado
