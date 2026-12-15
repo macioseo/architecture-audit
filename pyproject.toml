@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "archdecision"
-version = "0.6.0"
+version = "0.7.0"
 description = "Motor de decisões e governança editorial sobre arquitetura de websites (camadas semântica, estrutural, comportamental e comercial)."
 readme = "README.md"
 requires-python = ">=3.11"

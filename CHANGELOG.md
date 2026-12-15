@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.7.0] — 2026-12-15 (Etapa G — Consenso de Indexabilidade = Entendimento)
+
+### Adicionado
+- **ADR-0005 (`docs/adr/0005-indexabilidade-como-entendimento-e-urls-de-valor.md`):** formaliza no repositório o consenso global (`profile/standards/seo-indexability-consensus.md`) de **Indexabilidade = Entendimento pela Máquina** e prioridade arquitetural de **URLs de Valor / Money Pages >= Home**.
+- **Árvore Semântica `H1 → H2 → H3` & Contexto de Imagens (`adapters/html_semantics_schema.py`):** detecta headings genéricos desconectados do pai (`Introdução`, `Saiba mais`, etc.), `ALT` ausente/genérico e filenames opacos (`IMG_XXXX`, `whatsapp-image-*`, `screenshot*`, hashes).
+- **Auditoria de URLs de Valor / Money Pages (`domain/indexability_understanding.py`):** compara cada Money Page declarada contra a referência da Home e contra páginas secundárias (`click_depth`, `editorial_inlinks`, `total_inlinks`, impedimentos técnicos), além de boost controlado de prioridade comercial no `DecisionEngine` (sem jamais furar o *Hard Gate* editorial) e opção `--money-pages` em `cli.py ingest-sf`.
+- **Testes:** `tests/test_v07_indexability_understanding.py` (**35 passed** no total).
+
 ## [0.6.0] — 2026-12-15 (Etapa F)
 
 ### Adicionado
