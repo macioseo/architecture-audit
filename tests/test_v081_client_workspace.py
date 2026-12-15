@@ -24,7 +24,7 @@ def test_resolve_audit_workspace_uses_client_and_period_structure(tmp_path: Path
         period="2026-12",
         clients_base=str(tmp_path / "Neil Patel" / "Clientes"),
     )
-    expected = (tmp_path / "Neil Patel" / "Clientes" / "Fashion Bubbles" / "2026-12" / "Arquitetura").resolve()
+    expected = (tmp_path / "Neil Patel" / "Clientes" / "Fashion Bubbles" / "Arquitetura" / "2026-12").resolve()
     assert ws == expected
     assert raw == expected / "raw"
     assert proc == expected / "processed"
@@ -50,7 +50,7 @@ def test_init_audit_ingest_sf_deliverables_and_web_ui_in_client_folder(tmp_path:
             "acme.com.br",
         ]
     )
-    ws_dir = clients_base / client_name / period / "Arquitetura"
+    ws_dir = clients_base / client_name / "Arquitetura" / period
     assert (ws_dir / "raw" / "html_snapshots").is_dir()
     assert (ws_dir / "raw" / "business_metadata_template.csv").exists()
 

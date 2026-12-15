@@ -71,7 +71,7 @@ def resolve_audit_workspace(
     """Resolve (workspace_root, raw_root, proc_root, db_path) para piloto local ou pasta de cliente.
 
     Quando `--audit-dir` ou `--client` é informado, isola os dados em:
-    `E:\\Clientes\\Neil Patel\\Clientes\\<nome de cliente>\\<ano-mes>\\Arquitetura\\`
+    `E:\\Clientes\\Neil Patel\\Clientes\\<nome de cliente>\\Arquitetura\\<ano-mes>\\`
     com subpastas `raw\\`, `processed\\` e `ledger.sqlite`.
     """
     if audit_dir:
@@ -85,7 +85,7 @@ def resolve_audit_workspace(
             or DEFAULT_CLIENTS_BASE
         )
         per = period or datetime.now().strftime("%Y-%m")
-        ws = (base / client.strip() / per.strip() / "Arquitetura").resolve()
+        ws = (base / client.strip() / "Arquitetura" / per.strip()).resolve()
         return ws, ws / "raw", ws / "processed", ws / "ledger.sqlite"
 
     raw_root, proc_root, db_path = _default_paths(root)

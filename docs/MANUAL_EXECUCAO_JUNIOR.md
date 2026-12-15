@@ -5,12 +5,12 @@
 | Campo | Valor |
 | :--- | :--- |
 | **Código do Documento** | `DOC-ARCH-MAN-001` |
-| **Versão do Manual** | `1.3.1` (compatível com **ArchDecision `v0.8.1`**) |
+| **Versão do Manual** | `1.3.2` (compatível com **ArchDecision `v0.8.1`**) |
 | **Status** | `Aprovado` |
 | **Data da Versão** | `2026-12-15` |
 | **Autor** | José SEO Ayres (`maciotaseo@gmail.com` · [https://maciota.com.br](https://maciota.com.br)) |
 | **Aprovador / Responsável Técnico** | José SEO Ayres |
-| **Aplicabilidade** | Todas as auditorias alocadas em `E:\Clientes\Neil Patel\Clientes\<Cliente>\<AAAA-MM>\Arquitetura\` |
+| **Aplicabilidade** | Todas as auditorias alocadas em `E:\Clientes\Neil Patel\Clientes\<Cliente>\Arquitetura\<AAAA-MM>\` |
 | **Ciclo de Revisão** | A cada nova release `MINOR`/`MAJOR` do ArchDecision ou trimestralmente |
 
 ### Histórico de Revisões deste Manual
@@ -22,7 +22,8 @@
 | `1.1.1` | `2026-12-15` | José SEO Ayres | Adaptação de todos os caminhos e comandos para pasta isolada `E:\Clientes\Neil Patel\Clientes\<Cliente>\<AAAA-MM>\` (`init-audit`, `--client`, `--period`) (`8f8a29c`). |
 | `1.2.0` | `2026-12-15` | José SEO Ayres | Inclusão do Controle de Informação Documentada (Código, Versão, Status, Aprovador e Histórico de Revisões) conforme diretriz global ISO 9001 Cl. 7.5 (`2ce14cf`). |
 | `1.3.0` | `2026-12-15` | José SEO Ayres | Inclusão da **Lista de Checagem Rápida** no início do manual e versão HTML interativa (`16dc4bc`, `87fad2a`). |
-| `1.3.1` | `2026-12-15` | José SEO Ayres | Ajuste da pasta padrão da auditoria para `E:\Clientes\Neil Patel\Clientes\<Cliente>\<AAAA-MM>\Arquitetura\` (com `raw\`, `processed\` e `ledger.sqlite` dentro dela). |
+| `1.3.1` | `2026-12-15` | José SEO Ayres | Ajuste da pasta padrão da auditoria para subpasta `Arquitetura\` (`021663f`). |
+| `1.3.2` | `2026-12-15` | José SEO Ayres | Correção da ordem da hierarquia para `E:\Clientes\Neil Patel\Clientes\<Cliente>\Arquitetura\<AAAA-MM>\`. |
 
 ---
 
@@ -34,7 +35,7 @@
 
 ## Lista de Checagem Rápida (Entrada → Pasta → Limpeza)
 
-Use esta tabela como resumo de bolso antes de rodar a auditoria. Todos os arquivos entram na pasta **`raw\`** dentro de `Arquitetura\` (`E:\Clientes\Neil Patel\Clientes\<Cliente>\<AAAA-MM>\Arquitetura\raw\`):
+Use esta tabela como resumo de bolso antes de rodar a auditoria. Todos os arquivos entram na pasta **`raw\`** do mês da auditoria (`E:\Clientes\Neil Patel\Clientes\<Cliente>\Arquitetura\<AAAA-MM>\raw\`):
 
 | # | Documento de Entrada (Onde Exportar) | Colunas Principais Exigidas | Arquivo & Pasta de Destino | Preparação e Limpeza Obrigatória |
 | :-: | :--- | :--- | :--- | :--- |
@@ -58,7 +59,7 @@ Use esta tabela como resumo de bolso antes de rodar a auditoria. Todos os arquiv
 | :--- | :--- | :---: | :--- | :--- |
 | **0. Preparação & Money Pages** | Dia 1 (manhã) | 20 min | Júnior + Gestor/Cliente | Ambiente testado + lista de **URLs de Valor** + janela de datas |
 | **1. Coleta das Planilhas** | Dia 1 | 60–90 min | Júnior | CSVs limpos (Screaming Frog + GSC + GA4 + Negócio) |
-| **2. Montagem da Pasta** | Dia 1 | 15 min | Júnior | Pasta `E:\Clientes\Neil Patel\Clientes\<Cliente>\<AAAA-MM>\Arquitetura\raw\` conferida |
+| **2. Montagem da Pasta** | Dia 1 | 15 min | Júnior | Pasta `E:\Clientes\Neil Patel\Clientes\<Cliente>\Arquitetura\<AAAA-MM>\raw\` conferida |
 | **3. Execução do Motor** | Dia 1 | 5–15 min | Júnior | Snapshot ingerido no banco + `architecture_map` + Fila gerada |
 | **4. Revisão na Web UI** | Dia 2 | 45–60 min | Júnior + Sênior | Fila revisada (`Aprovado` / `Rejeitado` / `Inconclusivo`) + SKOS |
 | **5. Pacote de Entregáveis** | Dia 2 | 10 min | Júnior | Slides `.pptx`, `.docx`, GDocs `.md`, Guia `.md` e Tickets Jira |
@@ -85,13 +86,13 @@ Confirme com o gestor da conta ou cliente:
    - **Por que isso é obrigatório:** em toda auditoria, essas URLs devem ser tratadas com **peso arquitetural igual ou superior ao da própria Home** (poucos cliques da Home e alta concentração de links editoriais).
 3. **Janela de datas fechada:** escolha **28 dias** ou **90 dias** (ex.: `2026-12-01` a `2026-12-31`). **GSC e GA4 precisam cobrir exatamente as mesmas datas.**
 4. **Pasta da auditoria (padrão obrigatório):** toda auditoria fica isolada em:
-   `E:\Clientes\Neil Patel\Clientes\<Nome do Cliente>\<AAAA-MM>\Arquitetura\` (ex.: `E:\Clientes\Neil Patel\Clientes\Acme\2026-12\Arquitetura\`).
+   `E:\Clientes\Neil Patel\Clientes\<Nome do Cliente>\Arquitetura\<AAAA-MM>\` (ex.: `E:\Clientes\Neil Patel\Clientes\Acme\Arquitetura\2026-12\`).
 5. **Crie a estrutura automática agora no PowerShell:**
 ```powershell
 $env:PYTHONPATH = "src"
 python -m archdecision.cli --client "Acme" --period "2026-12" init-audit --domain "acme.com.br"
 ```
-*(Isso já cria automaticamente `raw\`, `raw\html_snapshots\`, `processed\` e os arquivos-modelo `business_metadata_template.csv` e `html_manifest_template.json` dentro de `E:\Clientes\Neil Patel\Clientes\Acme\2026-12\Arquitetura\`.)*
+*(Isso já cria automaticamente `raw\`, `raw\html_snapshots\`, `processed\` e os arquivos-modelo `business_metadata_template.csv` e `html_manifest_template.json` dentro de `E:\Clientes\Neil Patel\Clientes\Acme\Arquitetura\2026-12\`.)*
 
 > **Portão da Fase 0 — Só avance para a Fase 1 se:**
 > - [ ] `pytest` passou na sua máquina.
@@ -227,7 +228,7 @@ Colunas: `url`, `form_factor` (`PHONE` ou `DESKTOP`), `lcp_p75_ms`, `inp_p75_ms`
 Coloque todos os arquivos coletados na Fase 1 dentro da pasta `raw\` do cliente/mês criada na Fase 0:
 
 ```text
-E:\Clientes\Neil Patel\Clientes\Acme\2026-12\Arquitetura\
+E:\Clientes\Neil Patel\Clientes\Acme\Arquitetura\2026-12\
 ├── ledger.sqlite                (Gerado automaticamente na Fase 3)
 ├── processed\                   (Gerado automaticamente na Fase 3 — inclui artifacts\ e deliverables\)
 └── raw\
@@ -263,7 +264,7 @@ python -m archdecision.cli --client "Acme" --period "2026-12" ingest-sf `
   --period-end 2026-12-15 `
   --money-pages "https://acme.com.br/servico-principal,https://acme.com.br/planos-precos"
 ```
-- **Resultado esperado:** JSON no terminal mostrando `"workspace_dir": "E:\\Clientes\\Neil Patel\\Clientes\\Acme\\2026-12\\Arquitetura"`, quantidade de `pages`, `sections`, `interventions` e os caminhos dos artefatos já gerados.
+- **Resultado esperado:** JSON no terminal mostrando `"workspace_dir": "E:\\Clientes\\Neil Patel\\Clientes\\Acme\\Arquitetura\\2026-12"`, quantidade de `pages`, `sections`, `interventions` e os caminhos dos artefatos já gerados.
 
 ### Passo 3.2 — Abrir a Web UI de revisão (apontando para a pasta do cliente)
 ```powershell
@@ -307,7 +308,7 @@ $env:PYTHONPATH = "src"
 python -m archdecision.cli --client "Acme" --period "2026-12" export-deliverables --snapshot 2026-12
 ```
 
-Abra a pasta `E:\Clientes\Neil Patel\Clientes\Acme\2026-12\Arquitetura\processed\2026-12\deliverables\`. Você terá:
+Abra a pasta `E:\Clientes\Neil Patel\Clientes\Acme\Arquitetura\2026-12\processed\2026-12\deliverables\`. Você terá:
 
 1. **`executive_presentation.pptx`** — **Apresentação de Slides (12 slides)** pronta para a reunião com o cliente.
 2. **`executive_report.docx`** — **Relatório Word formatado** com a mesma identidade visual dos slides.

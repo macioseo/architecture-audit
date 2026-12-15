@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Manual de Execução da Auditoria — Nível Júnior (DOC-ARCH-MAN-001 v1.3.1)</title>
+  <title>Manual de Execução da Auditoria — Nível Júnior (DOC-ARCH-MAN-001 v1.3.2)</title>
   <style>
     :root {
       --orange: #EA5A28;
@@ -367,7 +367,7 @@
 <body>
   <header class="hero">
     <div class="hero-inner">
-      <p class="hero-kicker">DOC-ARCH-MAN-001 · Versão 1.3.1 · Status: Aprovado · ArchDecision v0.8.1</p>
+      <p class="hero-kicker">DOC-ARCH-MAN-001 · Versão 1.3.2 · Status: Aprovado · ArchDecision v0.8.1</p>
       <h1>Manual de Execução da Auditoria — Nível Júnior</h1>
       <p>Guia sequencial completo para executar uma auditoria de Arquitetura da Informação, Linkagem Interna, Indexabilidade (= Entendimento pela Máquina) e Jornada de Conversão do início à entrega final.</p>
     </div>
@@ -401,14 +401,14 @@
         <div tabindex="0" role="region" aria-label="Metadados do manual" class="table-wrapper">
           <table>
             <tbody>
-              <tr><th>Código do Documento</th><td><code>DOC-ARCH-MAN-001</code></td><th>Versão do Manual</th><td><code>1.3.1</code> (ArchDecision <code>v0.8.1</code>)</td></tr>
+              <tr><th>Código do Documento</th><td><code>DOC-ARCH-MAN-001</code></td><th>Versão do Manual</th><td><code>1.3.2</code> (ArchDecision <code>v0.8.1</code>)</td></tr>
               <tr><th>Status</th><td><span class="pill pill-ok">Aprovado</span></td><th>Data da Versão</th><td><code>2026-12-15</code></td></tr>
-              <tr><th>Autor / Aprovador</th><td>José SEO Ayres (<code>maciotaseo@gmail.com</code>)</td><th>Aplicabilidade</th><td><code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\&lt;AAAA-MM&gt;\Arquitetura\</code></td></tr>
+              <tr><th>Autor / Aprovador</th><td>José SEO Ayres (<code>maciotaseo@gmail.com</code>)</td><th>Aplicabilidade</th><td><code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\Arquitetura\&lt;AAAA-MM&gt;\</code></td></tr>
             </tbody>
           </table>
         </div>
         <details>
-          <summary>Histórico de Revisões deste Manual (1.0.0 → 1.3.1)</summary>
+          <summary>Histórico de Revisões deste Manual (1.0.0 → 1.3.2)</summary>
           <div tabindex="0" role="region" aria-label="Histórico de revisões" class="table-wrapper">
             <table>
               <thead>
@@ -420,7 +420,8 @@
                 <tr><td><code>1.1.1</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Padronização para pasta isolada <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\&lt;AAAA-MM&gt;\</code>.</td></tr>
                 <tr><td><code>1.2.0</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Inclusão do Controle de Informação Documentada (ISO 9001 Cl. 7.5).</td></tr>
                 <tr><td><code>1.3.0</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Inclusão da Lista de Checagem Rápida no início do manual e versão HTML interativa.</td></tr>
-                <tr><td><code>1.3.1</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Ajuste da pasta padrão da auditoria para <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\&lt;AAAA-MM&gt;\Arquitetura\</code>.</td></tr>
+                <tr><td><code>1.3.1</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Ajuste da pasta padrão da auditoria para subpasta <code>Arquitetura\</code>.</td></tr>
+                <tr><td><code>1.3.2</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Correção da ordem da hierarquia para <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\Arquitetura\&lt;AAAA-MM&gt;\</code>.</td></tr>
               </tbody>
             </table>
           </div>
@@ -430,7 +431,7 @@
       <!-- Lista de Checagem Rápida -->
       <section id="quick-checklist" class="card">
         <h2>Lista de Checagem Rápida (Entrada → Pasta → Limpeza)</h2>
-        <p>Todos os arquivos de entrada vão dentro da pasta <code>raw\</code> dentro de <code>Arquitetura\</code>: <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\&lt;AAAA-MM&gt;\Arquitetura\raw\</code>.</p>
+        <p>Todos os arquivos de entrada vão dentro da pasta <code>raw\</code> do mês da auditoria: <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\Arquitetura\&lt;AAAA-MM&gt;\raw\</code>.</p>
         <div tabindex="0" role="region" aria-label="Lista de checagem rápida de arquivos" class="table-wrapper">
           <table>
             <thead>
@@ -542,7 +543,7 @@ python -m pytest -q</code></pre>
         <p>Resultado esperado: <code>Python 3.11+</code> e <code>38 passed</code>. Se faltar pacote, rode <code>pip install -e .</code>.</p>
 
         <h3>Passo 0.2 — Criar a pasta oficial da auditoria</h3>
-        <p>Toda auditoria fica isolada em <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\&lt;AAAA-MM&gt;\Arquitetura\</code>. Antes de começar, confirme: domínio oficial (com/sem <code>www</code>), janela fechada (28 ou 90 dias) e a lista de <strong>URLs de Valor (Money Pages)</strong>, que devem ter peso igual ou maior que a Home.</p>
+        <p>Toda auditoria fica isolada em <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\Arquitetura\&lt;AAAA-MM&gt;\</code>. Antes de começar, confirme: domínio oficial (com/sem <code>www</code>), janela fechada (28 ou 90 dias) e a lista de <strong>URLs de Valor (Money Pages)</strong>, que devem ter peso igual ou maior que a Home.</p>
         <div class="code-wrap">
           <pre><code>$env:PYTHONPATH = "src"
 python -m archdecision.cli --client "Acme" --period "2026-12" init-audit --domain "acme.com.br"</code></pre>
@@ -582,7 +583,7 @@ python -m archdecision.cli --client "Acme" --period "2026-12" init-audit --domai
       <section id="fase-2" class="card">
         <h2>Fase 2 — Conferência da Pasta do Cliente (15 min)</h2>
         <div class="code-wrap">
-          <pre><code>E:\Clientes\Neil Patel\Clientes\Acme\2026-12\Arquitetura\
+          <pre><code>E:\Clientes\Neil Patel\Clientes\Acme\Arquitetura\2026-12\
 ├── ledger.sqlite                (gerado na Fase 3)
 ├── processed\                   (gerado na Fase 3 — inclui artifacts\ e deliverables\)
 └── raw\
@@ -654,7 +655,7 @@ python -m archdecision.cli --client "Acme" --period "2026-12" ingest-sf `
 python -m archdecision.cli --client "Acme" --period "2026-12" export-deliverables --snapshot 2026-12</code></pre>
           <button type="button" class="copy-btn" data-copy>Copiar</button>
         </div>
-        <p>Pasta gerada: <code>E:\Clientes\Neil Patel\Clientes\Acme\2026-12\Arquitetura\processed\2026-12\deliverables\</code></p>
+        <p>Pasta gerada: <code>E:\Clientes\Neil Patel\Clientes\Acme\Arquitetura\2026-12\processed\2026-12\deliverables\</code></p>
         <ul>
           <li><code>executive_presentation.pptx</code> — Apresentação de 12 slides pronta para reunião.</li>
           <li><code>executive_report.docx</code> — Relatório formal Word nas cores e tipografia do template.</li>
@@ -701,7 +702,7 @@ python -m archdecision.cli --client "Acme" --period "2026-12" verify-html --inte
   </div>
 
   <footer class="footer">
-    <span>DOC-ARCH-MAN-001 v1.3.1 · Autor: José SEO Ayres (<a href="https://maciota.com.br" target="_blank" rel="noopener">maciota.com.br</a>)</span>
+    <span>DOC-ARCH-MAN-001 v1.3.2 · Autor: José SEO Ayres (<a href="https://maciota.com.br" target="_blank" rel="noopener">maciota.com.br</a>)</span>
     <span>ArchDecision v0.8.1 · Controle Documental ISO 9001 Cl. 7.5</span>
   </footer>
 
