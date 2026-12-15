@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manual de Execução da Auditoria — Nível Júnior (DOC-ARCH-MAN-001 v1.3.0)</title>
+  <style>
+    :root {
+      --orange: #EA5A28;
+      --dark: #202935;
+      --bg: #F6F7F9;
+      --surface: #FFFFFF;
+      --subtle: #F0F2F5;
+      --border: #D0D7DE;
+      --ink: #1F2937;
+      --muted: #4B5563;
+      --ok: #146C43;
+      --ok-bg: #E8F5EE;
+      --warn: #8A5300;
+      --warn-bg: #FFF4DF;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.6;
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--dark);
+      outline-offset: 2px;
+    }
+
+    .hero {
+      background: var(--orange);
+      color: #FFFFFF;
+      padding: 2rem 1.5rem;
+    }
+
+    .hero-inner {
+      max-inline-size: 1140px;
+      margin-inline: auto;
+    }
+
+    .hero-kicker {
+      font-size: 0.875rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      margin: 0 0 0.4rem;
+    }
+
+    .hero h1 {
+      margin: 0 0 0.5rem;
+      font-size: 1.85rem;
+      line-height: 1.25;
+    }
+
+    .hero p {
+      margin: 0;
+      font-size: 1rem;
+      max-inline-size: 72ch;
+    }
+
+    .layout {
+      max-inline-size: 1140px;
+      margin: 1.5rem auto 3rem;
+      padding-inline: 1.25rem;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (width < 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static !important; }
+    }
+
+    .toc {
+      position: sticky;
+      inset-block-start: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+    }
+
+    .toc h2 {
+      margin: 0 0 0.65rem;
+      font-size: 1rem;
+      color: var(--dark);
+    }
+
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .toc a {
+      display: flex;
+      align-items: center;
+      min-block-size: 36px;
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .toc a:hover {
+      background: var(--subtle);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 44px;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-compact {
+      min-block-size: 36px;
+      padding: 0.3rem 0.75rem;
+      font-size: 0.8125rem;
+    }
+
+    .btn-dark {
+      background: var(--dark);
+      color: #FFFFFF;
+      border-color: var(--dark);
+    }
+
+    .btn:hover { filter: brightness(0.95); }
+
+    .content {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.4rem 1.5rem;
+    }
+
+    .card h2 {
+      margin: 0 0 0.85rem;
+      font-size: 1.3rem;
+      color: var(--orange);
+    }
+
+    .card h3 {
+      margin: 1.25rem 0 0.5rem;
+      font-size: 1.08rem;
+      color: var(--dark);
+    }
+
+    .card h4 {
+      margin: 1rem 0 0.45rem;
+      font-size: 1rem;
+      color: var(--ink);
+    }
+
+    p, li {
+      color: var(--ink);
+      margin-block: 0.45rem;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875em;
+      background: var(--subtle);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      color: var(--dark);
+    }
+
+    .code-wrap {
+      position: relative;
+      margin: 0.75rem 0;
+    }
+
+    pre {
+      margin: 0;
+      padding: 1rem 5.5rem 1rem 1rem;
+      background: var(--dark);
+      color: #F9FAFB;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+
+    .copy-btn {
+      position: absolute;
+      inset-block-start: 0.55rem;
+      inset-inline-end: 0.55rem;
+      min-block-size: 34px;
+      padding: 0.25rem 0.7rem;
+      border-radius: 6px;
+      border: 1px solid #4B5563;
+      background: #374151;
+      color: #FFFFFF;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { background: #4B5563; }
+
+    .callout {
+      border-radius: 8px;
+      padding: 0.9rem 1.05rem;
+      margin: 0.9rem 0;
+      font-size: 0.9375rem;
+    }
+
+    .callout-warn {
+      background: var(--warn-bg);
+      border: 1px solid #F0D090;
+      color: var(--warn);
+    }
+
+    .callout-ok {
+      background: var(--ok-bg);
+      border: 1px solid #B7DFC8;
+      color: var(--ok);
+    }
+
+    .gate-box {
+      background: var(--subtle);
+      border-inline-start: 4px solid var(--orange);
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      margin-block-start: 1rem;
+    }
+
+    .gate-box h4 {
+      margin: 0 0 0.5rem;
+      color: var(--dark);
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      min-block-size: 36px;
+      padding-block: 0.25rem;
+      cursor: pointer;
+    }
+
+    .check-item input[type="checkbox"] {
+      inline-size: 20px;
+      block-size: 20px;
+      margin-block-start: 2px;
+      accent-color: var(--ok);
+      cursor: pointer;
+    }
+
+    /* Tabelas responsivas */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin: 0.75rem 0;
+      container-type: inline-size;
+    }
+
+    table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.9rem;
+    }
+
+    thead {
+      background: var(--dark);
+      color: #FFFFFF;
+    }
+
+    th, td {
+      padding: 0.65rem 0.8rem;
+      text-align: start;
+      border-block-end: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #F9FAFB;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .pill-ok { background: var(--ok-bg); color: var(--ok); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); }
+    .pill-neutral { background: var(--subtle); color: var(--dark); }
+
+    details {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.95rem;
+      margin-block-start: 0.75rem;
+      background: #FAFAFA;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      min-block-size: 36px;
+      display: flex;
+      align-items: center;
+      color: var(--dark);
+    }
+
+    .footer {
+      max-inline-size: 1140px;
+      margin: 0 auto 2rem;
+      padding-inline: 1.25rem;
+      font-size: 0.875rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="hero-kicker">DOC-ARCH-MAN-001 · Versão 1.3.0 · Status: Aprovado · ArchDecision v0.8.1</p>
+      <h1>Manual de Execução da Auditoria — Nível Júnior</h1>
+      <p>Guia sequencial completo para executar uma auditoria de Arquitetura da Informação, Linkagem Interna, Indexabilidade (= Entendimento pela Máquina) e Jornada de Conversão do início à entrega final.</p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="Navegação do manual">
+      <h2>Sumário Rápido</h2>
+      <ul>
+        <li><a href="#doc-control">Controle Documental (ISO 9001)</a></li>
+        <li><a href="#quick-checklist">Lista de Checagem Rápida</a></li>
+        <li><a href="#timeline">Cronograma &amp; Tempos</a></li>
+        <li><a href="#fase-0">Fase 0 — Preparação &amp; Money Pages</a></li>
+        <li><a href="#fase-1">Fase 1 — Coleta das Planilhas</a></li>
+        <li><a href="#fase-2">Fase 2 — Pasta do Cliente</a></li>
+        <li><a href="#fase-3">Fase 3 — Execução do Motor</a></li>
+        <li><a href="#fase-4">Fase 4 — Revisão na Web UI</a></li>
+        <li><a href="#fase-5">Fase 5 — Pacote de Entregáveis</a></li>
+        <li><a href="#fase-6">Fase 6 — Pós-Publicação</a></li>
+        <li><a href="#troubleshooting">Troubleshooting Rápido</a></li>
+      </ul>
+      <div style="margin-block-start:1rem;">
+        <button type="button" id="btnResetChecks" class="btn btn-compact" style="inline-size:100%;">Limpar checkboxes</button>
+      </div>
+    </nav>
+
+    <main class="content">
+      <!-- Controle Documental -->
+      <section id="doc-control" class="card">
+        <h2>Controle de Informação Documentada (Ref. ISO 9001 Cláusula 7.5)</h2>
+        <div tabindex="0" role="region" aria-label="Metadados do manual" class="table-wrapper">
+          <table>
+            <tbody>
+              <tr><th>Código do Documento</th><td><code>DOC-ARCH-MAN-001</code></td><th>Versão do Manual</th><td><code>1.3.0</code> (ArchDecision <code>v0.8.1</code>)</td></tr>
+              <tr><th>Status</th><td><span class="pill pill-ok">Aprovado</span></td><th>Data da Versão</th><td><code>2026-12-15</code></td></tr>
+              <tr><th>Autor / Aprovador</th><td>José SEO Ayres (<code>maciotaseo@gmail.com</code>)</td><th>Aplicabilidade</th><td><code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\&lt;AAAA-MM&gt;\</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <details>
+          <summary>Histórico de Revisões deste Manual (1.0.0 → 1.3.0)</summary>
+          <div tabindex="0" role="region" aria-label="Histórico de revisões" class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Versão</th><th>Data</th><th>Responsável</th><th>Alterações Realizadas</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>1.0.0</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Versão inicial com cronograma, 9 fontes/CSVs, CLI, Web UI e troubleshooting.</td></tr>
+                <tr><td><code>1.1.0</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Pré-teste de ambiente, decimal/UTF-8, portões entre fases, GA4 Forma Livre e importação GDocs/Jira.</td></tr>
+                <tr><td><code>1.1.1</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Padronização para pasta isolada <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\&lt;AAAA-MM&gt;\</code>.</td></tr>
+                <tr><td><code>1.2.0</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Inclusão do Controle de Informação Documentada (ISO 9001 Cl. 7.5).</td></tr>
+                <tr><td><code>1.3.0</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Inclusão da Lista de Checagem Rápida no início do manual e versão HTML interativa.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <!-- Lista de Checagem Rápida -->
+      <section id="quick-checklist" class="card">
+        <h2>Lista de Checagem Rápida (Entrada → Pasta → Limpeza)</h2>
+        <p>Todos os arquivos de entrada vão dentro da pasta <code>raw\</code> do cliente/mês: <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\&lt;AAAA-MM&gt;\raw\</code>.</p>
+        <div tabindex="0" role="region" aria-label="Lista de checagem rápida de arquivos" class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Documento de Entrada</th><th>Colunas Principais</th><th>Destino em <code>raw\</code></th><th>Preparação e Limpeza</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1</strong></td>
+                <td><strong>Screaming Frog:</strong> <code>Internal → HTML → Export</code> <span class="pill pill-warn">Obrigatório</span></td>
+                <td><code>Address</code>, <code>Status Code</code>, <code>Indexability</code>, <code>Meta Robots 1</code>, <code>Canonical Link Element 1</code>, <code>Title 1</code>, <code>H1-1</code>, <code>Crawl Depth</code>, <code>Unique Inlinks</code></td>
+                <td><code>raw\internal_html.csv</code></td>
+                <td>Salvar em <strong>CSV UTF-8</strong>; manter <code>https://</code> consistente (com ou sem <code>www</code> igual em tudo).</td>
+              </tr>
+              <tr>
+                <td><strong>2</strong></td>
+                <td><strong>Screaming Frog:</strong> <code>Bulk Export → Links → All Inlinks</code> <span class="pill pill-warn">Obrigatório</span></td>
+                <td><code>Source</code>, <code>Destination</code>, <code>Anchor</code>, <code>Link Position</code>, <code>Status Code</code>, <code>Follow</code></td>
+                <td><code>raw\all_inlinks.csv</code></td>
+                <td>Conferir se <code>Link Position</code> veio preenchida (<code>Content</code>, <code>Navigation</code>, <code>Header</code>, <code>Footer</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>3</strong></td>
+                <td><strong>Screaming Frog:</strong> <code>Content → Semantically Similar</code> <span class="pill pill-neutral">Opcional</span></td>
+                <td><code>Address</code>, <code>Closest Semantically Similar Address</code>, <code>Semantic Similarity Score</code></td>
+                <td><code>raw\semantically_similar.csv</code></td>
+                <td>Exportar se embeddings estiverem ativos no Spider; decimal com ponto (<code>.</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>4</strong></td>
+                <td><strong>GSC:</strong> <code>Desempenho → Páginas</code> <span class="pill pill-ok">Recomendado</span></td>
+                <td><code>landing_url</code>, <code>impressions</code>, <code>clicks</code>, <code>avg_position</code>, <code>top_queries</code></td>
+                <td><code>raw\gsc_pages.csv</code></td>
+                <td>Recorte <strong>Top 100 GSC ∪ Top 100 GA4 ∪ Money Pages</strong>; mesma janela do GA4.</td>
+              </tr>
+              <tr>
+                <td><strong>5</strong></td>
+                <td><strong>GA4:</strong> <code>Engajamento → Páginas de destino</code> <span class="pill pill-ok">Recomendado</span></td>
+                <td><code>landing_url</code>, <code>sessions</code>, <code>engaged_sessions</code>, <code>key_events</code>, <code>internal_link_clicks</code>, <code>bounce_rate</code></td>
+                <td><code>raw\ga4_landing_pages.csv</code></td>
+                <td>Remover <code>?utm_...</code>/<code>fbclid</code>/<code>gclid</code>; <code>bounce_rate</code> decimal (<code>34%</code> → <code>0.34</code>); usar <code>0</code> se não houver GTM.</td>
+              </tr>
+              <tr>
+                <td><strong>6</strong></td>
+                <td><strong>GA4:</strong> <code>Explorar → Forma Livre</code> (ou BigQuery) <span class="pill pill-ok">Recomendado</span></td>
+                <td><code>Page referrer</code>, <code>Page path and screen class</code>, <code>Views</code>, <code>Key events</code>, <code>Bounce rate</code></td>
+                <td><code>raw\navigation_transitions.csv</code></td>
+                <td>Filtrar <code>Page referrer</code> <strong>contém</strong> o domínio do cliente; limpar parâmetros.</td>
+              </tr>
+              <tr>
+                <td><strong>7</strong></td>
+                <td><strong>Planilha de Negócio / E-E-A-T</strong> <span class="pill pill-neutral">Opcional</span></td>
+                <td><code>url</code>, <code>offer_name</code>, <code>segment</code>, <code>lead_value_brl</code>, <code>proof_inventory_count</code>, <code>author_name</code>, <code>author_credential</code>, <code>last_reviewed_at</code></td>
+                <td><code>raw\business_metadata.csv</code></td>
+                <td>Preencher para <em>Money Pages</em>, cases e guias; sem <code>R$</code>; data <code>AAAA-MM-DD</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>8</strong></td>
+                <td><strong>CrUX / PageSpeed</strong> <span class="pill pill-neutral">Opcional</span></td>
+                <td><code>url</code>, <code>form_factor</code>, <code>lcp_p75_ms</code>, <code>inp_p75_ms</code>, <code>cls_p75</code></td>
+                <td><code>raw\crux_metrics.csv</code></td>
+                <td><code>lcp_p75_ms</code> e <code>inp_p75_ms</code> em milissegundos (<code>2400</code>); <code>cls_p75</code> com ponto (<code>0.08</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>9</strong></td>
+                <td><strong>HTMLs das Páginas Principais</strong> <span class="pill pill-neutral">Opcional</span></td>
+                <td>Mapa JSON <code>{"https://...": "html_snapshots/pagina.html"}</code></td>
+                <td><code>raw\html_snapshots\*.html</code> + <code>raw\html_manifest.json</code></td>
+                <td>JSON válido (sem vírgula no último item, usar <code>/</code>); ativa auditoria <code>H1→H2→H3</code>, <code>ALT</code> e <code>JSON-LD</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout callout-ok">
+          <strong>Conferência de 10 segundos:</strong> <code>internal_html.csv</code> + <code>all_inlinks.csv</code> em <code>raw\</code>? Tudo em minúsculas? Sem <code>.xlsx</code>? Sem <code>%</code> ou vírgula em decimais? Então pode rodar!
+        </div>
+      </section>
+
+      <!-- Cronograma -->
+      <section id="timeline" class="card">
+        <h2>Mapa Rápido de Fases, Momentos e Tempos</h2>
+        <div tabindex="0" role="region" aria-label="Cronograma da auditoria" class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Fase</th><th>Momento</th><th>Tempo</th><th>Responsável</th><th>Saída Principal</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>0. Preparação &amp; Money Pages</strong></td><td>Dia 1 (manhã)</td><td>20 min</td><td>Júnior + Gestor</td><td>Ambiente testado + <em>Money Pages</em> + pasta criada</td></tr>
+              <tr><td><strong>1. Coleta das Planilhas</strong></td><td>Dia 1</td><td>60–90 min</td><td>Júnior</td><td>CSVs limpos (Spider + GSC + GA4 + Negócio)</td></tr>
+              <tr><td><strong>2. Montagem da Pasta</strong></td><td>Dia 1</td><td>15 min</td><td>Júnior</td><td><code>raw\</code> conferida e validada</td></tr>
+              <tr><td><strong>3. Execução do Motor</strong></td><td>Dia 1</td><td>5–15 min</td><td>Júnior</td><td>Banco + Mapa + Fila gerados</td></tr>
+              <tr><td><strong>4. Revisão na Web UI</strong></td><td>Dia 2</td><td>45–60 min</td><td>Júnior + Sênior</td><td>Fila aprovada/rejeitada + SKOS revisado</td></tr>
+              <tr><td><strong>5. Pacote de Entregáveis</strong></td><td>Dia 2</td><td>10 min</td><td>Júnior</td><td>Slides <code>.pptx</code>, <code>.docx</code>, GDocs, Guia, Jira</td></tr>
+              <tr><td><strong>6. Pós-Publicação &amp; Medição</strong></td><td>7–28 dias depois</td><td>20 min</td><td>Júnior</td><td><code>verify-html</code> aprovado + leitura de impacto</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Fase 0 -->
+      <section id="fase-0" class="card">
+        <h2>Fase 0 — Preparação do Ambiente e Escopo (20 min)</h2>
+        <h3>Passo 0.1 — Testar o sistema na máquina</h3>
+        <div class="code-wrap">
+          <pre><code>$env:PYTHONPATH = "src"
+python --version
+python -m pytest -q</code></pre>
+          <button type="button" class="copy-btn" data-copy>Copiar</button>
+        </div>
+        <p>Resultado esperado: <code>Python 3.11+</code> e <code>38 passed</code>. Se faltar pacote, rode <code>pip install -e .</code>.</p>
+
+        <h3>Passo 0.2 — Criar a pasta oficial da auditoria</h3>
+        <p>Toda auditoria fica isolada em <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\&lt;AAAA-MM&gt;\</code>. Antes de começar, confirme: domínio oficial (com/sem <code>www</code>), janela fechada (28 ou 90 dias) e a lista de <strong>URLs de Valor (Money Pages)</strong>, que devem ter peso igual ou maior que a Home.</p>
+        <div class="code-wrap">
+          <pre><code>$env:PYTHONPATH = "src"
+python -m archdecision.cli --client "Acme" --period "2026-12" init-audit --domain "acme.com.br"</code></pre>
+          <button type="button" class="copy-btn" data-copy>Copiar</button>
+        </div>
+
+        <div class="gate-box">
+          <h4>Portão da Fase 0 — Só avance se:</h4>
+          <label class="check-item"><input type="checkbox" data-check="f0-1"><span><code>pytest</code> passou sem erros na sua máquina.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="f0-2"><span>Você tem o domínio, as datas exatas e a lista das <em>Money Pages</em>.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="f0-3"><span>A pasta do cliente/mês foi criada via <code>init-audit</code>.</span></label>
+        </div>
+      </section>
+
+      <!-- Fase 1 -->
+      <section id="fase-1" class="card">
+        <h2>Fase 1 — Coleta de Dados e Montagem das Planilhas (60–90 min)</h2>
+        <div class="callout callout-warn">
+          <strong>Regras de formatação:</strong> salve sempre em <strong>CSV UTF-8 (delimitado por vírgula)</strong>; use ponto (<code>.</code>) em decimais (<code>0.34</code>, nunca <code>34%</code>); remova <code>?utm_...</code>, <code>fbclid</code>, <code>gclid</code> e <code>#ancoras</code>.
+        </div>
+        <ol>
+          <li><strong>Screaming Frog:</strong> ative <em>JavaScript Rendering</em> se o site depender de JS; exporte <code>internal_html.csv</code> (Internal → HTML) e <code>all_inlinks.csv</code> (Bulk Export → Links → All Inlinks).</li>
+          <li><strong>GSC + GA4 (Recorte Top 100 GSC ∪ Top 100 GA4 ∪ Money Pages):</strong> exporte usando exatamente a mesma janela de datas em <code>gsc_pages.csv</code> e <code>ga4_landing_pages.csv</code>.</li>
+          <li><strong>Fluxo de Navegação sem BigQuery (<code>navigation_transitions.csv</code>):</strong> no GA4, vá em <em>Explorar → Forma Livre</em>, adicione dimensões <code>Page referrer</code> + <code>Page path and screen class</code>, métricas <code>Views</code>, <code>Key events</code>, <code>Bounce rate</code> e filtre <code>Page referrer</code> contendo o domínio do cliente.</li>
+          <li><strong>HTMLs opcionais:</strong> salve em <code>raw\html_snapshots\</code> e crie <code>raw\html_manifest.json</code> neste modelo:</li>
+        </ol>
+        <div class="code-wrap">
+          <pre><code>{
+  "https://acme.com.br/": "html_snapshots/home.html",
+  "https://acme.com.br/servicos/consultoria": "html_snapshots/consultoria.html"
+}</code></pre>
+          <button type="button" class="copy-btn" data-copy>Copiar</button>
+        </div>
+      </section>
+
+      <!-- Fase 2 -->
+      <section id="fase-2" class="card">
+        <h2>Fase 2 — Conferência da Pasta do Cliente (15 min)</h2>
+        <div class="code-wrap">
+          <pre><code>E:\Clientes\Neil Patel\Clientes\Acme\2026-12\
+├── ledger.sqlite                (gerado na Fase 3)
+├── processed\                   (gerado na Fase 3 — inclui artifacts\ e deliverables\)
+└── raw\
+    ├── internal_html.csv            (Obrigatório)
+    ├── all_inlinks.csv              (Obrigatório)
+    ├── semantically_similar.csv     (Opcional)
+    ├── gsc_pages.csv                (Recomendado)
+    ├── ga4_landing_pages.csv        (Recomendado)
+    ├── navigation_transitions.csv   (Recomendado)
+    ├── business_metadata.csv        (Opcional)
+    ├── crux_metrics.csv             (Opcional)
+    ├── html_manifest.json           (Opcional)
+    └── html_snapshots\              (Opcional)</code></pre>
+          <button type="button" class="copy-btn" data-copy>Copiar</button>
+        </div>
+        <div class="gate-box">
+          <h4>Portão da Fase 2 — Só avance para a Fase 3 se:</h4>
+          <label class="check-item"><input type="checkbox" data-check="f2-1"><span><code>internal_html.csv</code> e <code>all_inlinks.csv</code> estão em <code>raw\</code> em UTF-8.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="f2-2"><span>Todos os nomes de arquivo estão em minúsculas e com extensão <code>.csv</code>.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="f2-3"><span><code>bounce_rate</code> está em decimal (ex.: <code>0.34</code>) e URLs estão sem UTMs.</span></label>
+        </div>
+      </section>
+
+      <!-- Fase 3 -->
+      <section id="fase-3" class="card">
+        <h2>Fase 3 — Execução do Motor no Terminal (5–15 min)</h2>
+        <h3>Passo 3.1 — Rodar ingestão completa (Mapa + Fila + Entregáveis iniciais)</h3>
+        <div class="code-wrap">
+          <pre><code>$env:PYTHONPATH = "src"
+python -m archdecision.cli --client "Acme" --period "2026-12" ingest-sf `
+  --domain acme.com.br `
+  --period-start 2026-11-15 `
+  --period-end 2026-12-15 `
+  --money-pages "https://acme.com.br/servico-principal,https://acme.com.br/planos-precos"</code></pre>
+          <button type="button" class="copy-btn" data-copy>Copiar</button>
+        </div>
+
+        <h3>Passo 3.2 — Abrir a Web UI de revisão</h3>
+        <div class="code-wrap">
+          <pre><code>python -m archdecision.cli --client "Acme" --period "2026-12" serve --host 127.0.0.1 --port 8088</code></pre>
+          <button type="button" class="copy-btn" data-copy>Copiar</button>
+        </div>
+        <div class="callout callout-warn">
+          <strong>Atenção:</strong> este terminal ficará ocupado enquanto a Web UI estiver aberta em <code>http://127.0.0.1:8088</code>. Não feche durante a Fase 4; ao concluir, aperte <code>Ctrl+C</code> ou abra outra aba do PowerShell.
+        </div>
+      </section>
+
+      <!-- Fase 4 -->
+      <section id="fase-4" class="card">
+        <h2>Fase 4 — Revisão Humana na Web UI (45–60 min)</h2>
+        <p>Acesse <code>http://127.0.0.1:8088</code>. Nunca entregue recomendações automáticas sem revisão humana:</p>
+        <ol>
+          <li><strong>Fila de intervenções:</strong> filtre por <code>P1</code> e escopo <code>template</code>/<code>estrutural</code>. Use <kbd>J</kbd>/<kbd>K</kbd> para navegar, <kbd>A</kbd> para aprovar e <kbd>R</kbd> para rejeitar <strong>sempre informando o motivo</strong>. Use <em>Marcar inconclusivo</em> quando faltar evidência.</li>
+          <li><strong>Mapa &amp; Taxonomia SKOS:</strong> confira páginas estratégicas com <code>0</code> links editoriais e aprove/rejeite sugestões de conceitos SKOS.</li>
+          <li><strong>Rotulagem pt-BR:</strong> cadastre 10–20 pares reais do cliente (incluindo casos <code>__NONE__</code>).</li>
+        </ol>
+        <div class="gate-box">
+          <h4>Portão da Fase 4 — Só avance para a Fase 5 se:</h4>
+          <label class="check-item"><input type="checkbox" data-check="f4-1"><span>Todos os itens <code>P1</code> e <code>P2</code> da fila foram revisados.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="f4-2"><span>As âncoras aprovadas soam naturais em português.</span></label>
+        </div>
+      </section>
+
+      <!-- Fase 5 -->
+      <section id="fase-5" class="card">
+        <h2>Fase 5 — Geração e Entrega do Pacote Final (10 min)</h2>
+        <div class="code-wrap">
+          <pre><code>$env:PYTHONPATH = "src"
+python -m archdecision.cli --client "Acme" --period "2026-12" export-deliverables --snapshot 2026-12</code></pre>
+          <button type="button" class="copy-btn" data-copy>Copiar</button>
+        </div>
+        <p>Pasta gerada: <code>E:\Clientes\Neil Patel\Clientes\Acme\2026-12\processed\2026-12\deliverables\</code></p>
+        <ul>
+          <li><code>executive_presentation.pptx</code> — Apresentação de 12 slides pronta para reunião.</li>
+          <li><code>executive_report.docx</code> — Relatório formal Word nas cores e tipografia do template.</li>
+          <li><code>google_docs_report.md</code> — No Google Docs: <em>Arquivo → Abrir → Upload</em> (ou <em>Editar → Colar de Markdown</em>).</li>
+          <li><code>implementation_guide.md</code> — Guia técnico-editorial para Dev e Conteúdo.</li>
+          <li><code>jira_tickets.csv</code> — No Jira: <em>Configurações → Importação Externa → CSV</em> (UTF-8, mapear as 7 colunas).</li>
+        </ul>
+      </section>
+
+      <!-- Fase 6 -->
+      <section id="fase-6" class="card">
+        <h2>Fase 6 — Pós-Publicação, Verificação e Medição (7 a 28 dias)</h2>
+        <p>Após a equipe do cliente publicar as alterações, valide no HTML ao vivo:</p>
+        <div class="code-wrap">
+          <pre><code>$env:PYTHONPATH = "src"
+python -m archdecision.cli --client "Acme" --period "2026-12" verify-html --intervention-id &lt;ID_DA_INTERVENCAO&gt; --live</code></pre>
+          <button type="button" class="copy-btn" data-copy>Copiar</button>
+        </div>
+        <ul>
+          <li><strong>Dias 1–7:</strong> confirmar <code>"passed": true</code> e primeiros cliques na transição (GA4/GTM).</li>
+          <li><strong>Dias 14–28:</strong> rodar novo crawl/export e comparar impressões, cliques (GSC) e eventos-chave (GA4).</li>
+        </ul>
+      </section>
+
+      <!-- Troubleshooting -->
+      <section id="troubleshooting" class="card">
+        <h2>Troubleshooting Rápido</h2>
+        <div tabindex="0" role="region" aria-label="Tabela de resolução de problemas" class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Problema / Mensagem</th><th>Causa Provável</th><th>Solução Imediata</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>Arquivo obrigatório não encontrado: internal_html.csv</code></td><td>Nome exportado diferente (ex.: <code>internal_all.csv</code>)</td><td>Renomear exatamente para <code>internal_html.csv</code>.</td></tr>
+              <tr><td><code>Coluna de URL ausente</code></td><td>Excel salvou com separador/encoding errado</td><td>Salvar como <strong>CSV UTF-8 (delimitado por vírgula)</strong>.</td></tr>
+              <tr><td><code>JSONDecodeError</code> em <code>html_manifest.json</code></td><td>Vírgula no último item ou barra <code>\</code></td><td>Usar <code>/</code> e remover a vírgula final.</td></tr>
+              <tr><td><code>Address already in use</code> no <code>serve</code></td><td>Porta <code>8088</code> já ocupada</td><td>Rodar com <code>--port 8090</code>.</td></tr>
+              <tr><td><code>verify-html --live</code> bloqueou URL</td><td>Tentativa em IP local/privado (proteção SSRF)</td><td>Usar domínio público ou <code>--html-file arquivo.html</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <span>DOC-ARCH-MAN-001 v1.3.0 · Autor: José SEO Ayres (<a href="https://maciota.com.br" target="_blank" rel="noopener">maciota.com.br</a>)</span>
+    <span>ArchDecision v0.8.1 · Controle Documental ISO 9001 Cl. 7.5</span>
+  </footer>
+
+  <script>
+    // Botões de copiar comando
+    for (const btn of document.querySelectorAll("[data-copy]")) {
+      btn.addEventListener("click", async () => {
+        const code = btn.parentElement.querySelector("pre")?.innerText || "";
+        try {
+          await navigator.clipboard.writeText(code);
+          const orig = btn.textContent;
+          btn.textContent = "Copiado!";
+          setTimeout(() => { btn.textContent = orig; }, 1600);
+        } catch {
+          btn.textContent = "Selecione manual";
+        }
+      });
+    }
+
+    // Persistência local dos checkboxes de portão de fase
+    const STORAGE_KEY = "archdecision_manual_checks_v13";
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    const boxes = Array.from(document.querySelectorAll("input[data-check]"));
+    for (const box of boxes) {
+      const k = box.dataset.check;
+      if (saved[k]) box.checked = true;
+      box.addEventListener("change", () => {
+        saved[k] = box.checked;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      });
+    }
+    document.getElementById("btnResetChecks").addEventListener("click", () => {
+      for (const box of boxes) box.checked = false;
+      localStorage.removeItem(STORAGE_KEY);
+    });
+  </script>
+</body>
+</html>
