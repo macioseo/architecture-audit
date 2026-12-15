@@ -557,6 +557,13 @@ tbody th {
     --label-5: "Tipo de negativo";
     --label-6: "Modo / Split";
   }
+  #findabilityTable {
+    --label-2: "Papel (GOV.UK)";
+    --label-3: "Links editoriais";
+    --label-4: "Menu / Footer";
+    --label-5: "Dep. global";
+    --label-6: "Diagnóstico";
+  }
   td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 600; color: var(--ink-muted); }
   td:nth-child(3)::before { content: var(--label-3) ": "; font-weight: 600; color: var(--ink-muted); }
   td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 600; color: var(--ink-muted); }

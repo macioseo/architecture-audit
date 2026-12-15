@@ -58,6 +58,10 @@ class LabelUpsertPayload(BaseModel):
     notes: str = ""
 
 
+class ConceptReviewPayload(BaseModel):
+    decision: str = Field(pattern="^(accepted|rejected)$")
+
+
 def create_app(root_dir: str | Path = ".") -> FastAPI:
     root = Path(root_dir).resolve()
     db_path = root / "data" / "ledger.sqlite"
@@ -98,6 +102,7 @@ def create_app(root_dir: str | Path = ".") -> FastAPI:
         intervention_type: str = Query("all"),
         eligibility_mode: str = Query("all"),
         relation_type: str = Query("all"),
+        change_scope: str = Query("all"),
         limit: int = Query(200, ge=1, le=500),
     ) -> dict[str, Any]:
         items = ledger.list_interventions(
@@ -105,6 +110,7 @@ def create_app(root_dir: str | Path = ".") -> FastAPI:
             intervention_type=intervention_type,
             eligibility_mode=eligibility_mode,
             relation_type=relation_type,
+            change_scope=change_scope,
             limit=limit,
         )
         return {"count": len(items), "items": items}
@@ -244,5 +250,12 @@ def create_app(root_dir: str | Path = ".") -> FastAPI:
             "model_suggestions": ledger.list_concept_assignments(source="model_suggested"),
             "documents_count": len(ledger.list_documents()),
         }
+
+    @app.post("/api/taxonomy/assignments/{assignment_id}/review")
+    def review_taxonomy_assignment(assignment_id: str, payload: ConceptReviewPayload) -> dict[str, Any]:
+        updated = ledger.review_concept_assignment(assignment_id, payload.decision)
+        if not updated:
+            raise HTTPException(status_code=404, detail="Atribuição de conceito não encontrada.")
+        return updated
 
     return app

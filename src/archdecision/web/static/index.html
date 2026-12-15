@@ -47,6 +47,7 @@
     <div class="tabs-shell">
       <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Áreas de operação do piloto">
         <button type="button" role="tab" id="tab-queue" aria-selected="true" focusgroupstart>Fila de intervenções</button>
+        <button type="button" role="tab" id="tab-architecture" aria-selected="false">Mapa &amp; Taxonomia SKOS</button>
         <button type="button" role="tab" id="tab-labeling" aria-selected="false">Rotulagem pt-BR</button>
         <button type="button" role="tab" id="tab-benchmark" aria-selected="false">Benchmark e ablação</button>
         <button type="button" role="tab" id="tab-governance" aria-selected="false">Governança, 3 mapas e experimento</button>
@@ -63,8 +64,18 @@
                 <option value="proposed" selected>Propostos</option>
                 <option value="approved">Aprovados</option>
                 <option value="rejected">Rejeitados</option>
+                <option value="inconclusive">Inconclusivos</option>
                 <option value="published">Publicados</option>
                 <option value="verified">Verificados no HTML</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span>Escopo</span>
+              <select id="filterScope">
+                <option value="all">Todos os escopos</option>
+                <option value="estrutural">Estrutural</option>
+                <option value="template">Template (recorrente)</option>
+                <option value="pontual">Pontual</option>
               </select>
             </label>
             <label class="field-group">
@@ -101,6 +112,30 @@
           </div>
 
           <div id="queueList" class="card-stack" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Painel 1B: Mapa da Arquitetura & Taxonomia SKOS -->
+      <div role="tabpanel" id="panel-architecture" aria-labelledby="tab-architecture" hidden="until-found">
+        <div class="panel-body">
+          <div id="archSummaryBox" class="helper-text">Carregando mapa da arquitetura...</div>
+          <div tabindex="0" role="region" aria-labelledby="findability-table-caption" class="table-wrapper">
+            <table id="findabilityTable">
+              <caption id="findability-table-caption">Pergunta 1 — Páginas estratégicas são encontráveis pelos caminhos editoriais ou dependem do menu/footer?</caption>
+              <thead>
+                <tr>
+                  <th>URL e identidade (document_id)</th>
+                  <th>Papel (GOV.UK)</th>
+                  <th>Links editoriais</th>
+                  <th>Menu / Footer</th>
+                  <th>Dep. global</th>
+                  <th>Diagnóstico</th>
+                </tr>
+              </thead>
+              <tbody id="findabilityTableBody"></tbody>
+            </table>
+          </div>
+          <div id="taxonomyPanels" class="sub-grid"></div>
         </div>
       </div>
 

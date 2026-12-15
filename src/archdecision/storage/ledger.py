@@ -255,6 +255,7 @@ class GovernanceLedger:
         intervention_type: str | None = None,
         eligibility_mode: str | None = None,
         relation_type: str | None = None,
+        change_scope: str | None = None,
         snapshot_id: str | None = None,
         limit: int = 200,
     ) -> list[dict[str, Any]]:
@@ -272,6 +273,9 @@ class GovernanceLedger:
         if relation_type and relation_type != "all":
             clauses.append("relation_type = ?")
             params.append(relation_type)
+        if change_scope and change_scope != "all":
+            clauses.append("change_scope = ?")
+            params.append(change_scope)
         if snapshot_id:
             clauses.append("snapshot_id = ?")
             params.append(snapshot_id)
@@ -688,3 +692,30 @@ class GovernanceLedger:
                 d["evidence_terms"] = json.loads(d.pop("evidence_terms_json"))
                 out.append(d)
             return out
+
+    def review_concept_assignment(
+        self,
+        assignment_id: str,
+        decision: str,  # "accepted" | "rejected"
+    ) -> dict[str, Any] | None:
+        if decision not in {"accepted", "rejected"}:
+            raise ValueError("Decisão de atribuição deve ser 'accepted' ou 'rejected'.")
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM concept_assignments WHERE assignment_id = ?",
+                (assignment_id,),
+            ).fetchone()
+            if not row:
+                return None
+            new_source = "editorial_approved" if decision == "accepted" else row["source"]
+            conn.execute(
+                "UPDATE concept_assignments SET status = ?, source = ? WHERE assignment_id = ?",
+                (decision, new_source, assignment_id),
+            )
+            updated = conn.execute(
+                "SELECT * FROM concept_assignments WHERE assignment_id = ?",
+                (assignment_id,),
+            ).fetchone()
+            d = dict(updated)
+            d["evidence_terms"] = json.loads(d.pop("evidence_terms_json"))
+            return d

@@ -22,6 +22,7 @@ const STATUS_META = {
   proposed: { label: "Proposto", cls: "status-neutral" },
   approved: { label: "Aprovado", cls: "status-ok" },
   rejected: { label: "Rejeitado", cls: "status-danger" },
+  inconclusive: { label: "Inconclusivo", cls: "status-warn" },
   published: { label: "Publicado", cls: "status-warn" },
   verified: { label: "Verificado no HTML", cls: "status-ok" },
   verification_failed: { label: "Falhou na verificação", cls: "status-danger" },
@@ -159,6 +160,7 @@ async function loadSummary() {
 async function loadQueue() {
   const params = new URLSearchParams({
     status: document.getElementById("filterStatus").value,
+    change_scope: document.getElementById("filterScope").value,
     intervention_type: document.getElementById("filterType").value,
     eligibility_mode: document.getElementById("filterMode").value,
     relation_type: document.getElementById("filterRelation").value,
@@ -184,6 +186,8 @@ function renderQueue() {
     const typeCls = item.intervention_type === "fix_wrong_target_link" ? "status-warn" : "status-neutral";
     const modeLabel = item.eligibility_mode === "ux" ? "Modo UX" : "Modo SEO";
     const relLabel = RELATION_LABELS[item.relation_type] || item.relation_type;
+    const scopeLabel = item.change_scope || "pontual";
+    const scopeCls = scopeLabel === "estrutural" ? "status-danger" : (scopeLabel === "template" ? "status-warn" : "status-neutral");
 
     const contrasHtml = (item.contraindications || []).length
       ? `<div class="alert-box alert-warn"><strong>Atenção editorial:</strong> ${item.contraindications.map(esc).join(" · ")}</div>`
@@ -205,6 +209,7 @@ function renderQueue() {
           <div class="badge-row">
             <span class="status-pill ${st.cls}">${esc(st.label)}</span>
             <span class="status-pill ${typeCls}">${typeLabel}</span>
+            <span class="status-pill ${scopeCls}">Escopo: ${esc(scopeLabel)}</span>
             <span class="status-pill status-neutral">${modeLabel}</span>
             <span class="status-pill status-neutral">Relação: ${esc(relLabel)}</span>
           </div>
@@ -218,11 +223,12 @@ function renderQueue() {
           </div>
         </div>
 
-        <p class="url-line"><strong>Origem:</strong> ${esc(item.source_url)} · <span>${esc(item.heading_path)}</span></p>
+        <p class="url-line"><strong>Origem (${esc(item.document_id || "sem doc_id")}):</strong> ${esc(item.source_url)} · <span>${esc(item.heading_path)}</span></p>
         <p class="url-line"><strong>Destino proposto:</strong> ${esc(item.target_url)} (${esc(item.target_role)})</p>
         ${wrongTargetHtml}
         <blockquote class="excerpt-box">${esc(item.excerpt)}</blockquote>
         <p class="rationale-text">${esc(item.rationale)}</p>
+        <p class="helper-text"><strong>Alternativa descartada:</strong> ${esc(item.discarded_alternative || "—")}</p>
         ${contrasHtml}
 
         <div class="anchor-editor">
@@ -233,6 +239,7 @@ function renderQueue() {
         <div class="card-actions">
           <button type="button" class="btn btn-ok" data-action="approve" data-id="${esc(item.intervention_id)}">Aprovar intervenção</button>
           <button type="button" class="btn btn-danger" data-action="reject" data-id="${esc(item.intervention_id)}">Rejeitar com motivo</button>
+          <button type="button" class="btn btn-secondary" data-action="inconclusive" data-id="${esc(item.intervention_id)}">Marcar inconclusivo</button>
           <button type="button" class="btn btn-secondary" data-action="publish" data-id="${esc(item.intervention_id)}">Marcar como publicado</button>
           ${item.status !== "proposed" ? `<button type="button" class="btn btn-secondary" data-action="reopen" data-id="${esc(item.intervention_id)}">Reabrir proposta</button>` : ""}
         </div>
@@ -301,7 +308,7 @@ async function handleCardAction(action, interventionId) {
     return;
   }
 
-  const statusMap = { approve: "approved", publish: "published", reopen: "proposed" };
+  const statusMap = { approve: "approved", publish: "published", inconclusive: "inconclusive", reopen: "proposed" };
   const targetStatus = statusMap[action];
   if (!targetStatus) return;
 
@@ -315,6 +322,81 @@ async function handleCardAction(action, interventionId) {
   });
   showToast(`Intervenção atualizada para: ${STATUS_META[targetStatus].label}.`);
   await Promise.all([loadSummary(), loadQueue(), loadGovernance()]);
+}
+
+/* ---------------- Mapa da Arquitetura & Taxonomia SKOS ---------------- */
+async function loadArchitectureAndTaxonomy() {
+  const [arch, tax] = await Promise.all([
+    apiJson("/api/architecture-map"),
+    apiJson("/api/taxonomy"),
+  ]);
+
+  const summaryBox = document.getElementById("archSummaryBox");
+  const tbody = document.getElementById("findabilityTableBody");
+  if (!arch.available) {
+    summaryBox.textContent = "Mapa da arquitetura ainda não gerado para este snapshot.";
+    tbody.innerHTML = "";
+  } else {
+    const s = arch.summary;
+    summaryBox.textContent =
+      `URLs HTTP 200: ${s.total_urls_200} · Páginas estratégicas sem link editorial: ${s.strategic_pages_without_editorial_links} · Papéis GOV.UK: ${JSON.stringify(s.presentation_roles)}`;
+
+    tbody.innerHTML = (arch.question_1_strategic_findability || []).map((r) => {
+      const cls = r.finding === "encontravel_em_contexto_editorial" ? "status-ok" : "status-warn";
+      return `
+        <tr>
+          <th>
+            <div class="url-line">${esc(r.url)}</div>
+            <div class="helper-text">${esc(r.document_id)}</div>
+          </th>
+          <td>${esc(r.presentation_role)}</td>
+          <td>${r.editorial_inlinks}</td>
+          <td>${r.global_nav_inlinks}</td>
+          <td>${(r.global_nav_dependency_ratio * 100).toFixed(0)}%</td>
+          <td><span class="status-pill ${cls}">${esc(r.finding)}</span></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  const taxContainer = document.getElementById("taxonomyPanels");
+  const conceptsHtml = (tax.concepts || []).map((c) => `
+    <li style="margin-block-end:0.45rem;">
+      <strong>${esc(c.pref_label)}</strong> (<code>${esc(c.concept_id)}</code> · dono: ${esc(c.editorial_owner)})
+      <div class="helper-text">Sinônimos: ${esc((c.alt_labels || []).join(", ") || "—")}</div>
+    </li>
+  `).join("");
+
+  const suggestionsHtml = (tax.model_suggestions || []).map((a) => `
+    <div style="margin-block-end:0.75rem; padding-block-end:0.65rem; border-block-end:1px solid var(--border);">
+      <div class="url-line">${esc(a.url)}</div>
+      <div class="helper-text">Sugestão: <strong>${esc(a.concept_id)}</strong> (${(a.confidence * 100).toFixed(0)}%) · Status: ${esc(a.status)}</div>
+      <div style="display:flex; gap:0.5rem; margin-block-start:0.4rem;">
+        <button type="button" class="btn btn-ok btn-compact" data-tax-action="accepted" data-asg="${esc(a.assignment_id)}">Aprovar conceito</button>
+        <button type="button" class="btn btn-danger btn-compact" data-tax-action="rejected" data-asg="${esc(a.assignment_id)}">Rejeitar</button>
+      </div>
+    </div>
+  `).join("") || "<p class='helper-text'>Nenhuma sugestão pendente.</p>";
+
+  const disagreements = (arch.available && arch.taxonomy_vs_classification_vs_clusters?.disagreements) || [];
+  const disHtml = disagreements.length
+    ? `<ul>${disagreements.map((d) => `<li><strong>${esc(d.type)}</strong> em <code>${esc(d.url)}</code>: editorial=${esc(d.editorial_concepts.join(", ") || "vazio")} vs sugerido=${esc(d.suggested_concepts.join(", "))}</li>`).join("")}</ul>`
+    : "<p class='helper-text'>Sem desacordos registrados entre taxonomia editorial e modelo.</p>";
+
+  taxContainer.innerHTML = `
+    <div class="info-panel">
+      <h3>Vocabulário Controlado SKOS (${(tax.concepts || []).length})</h3>
+      <ul>${conceptsHtml}</ul>
+    </div>
+    <div class="info-panel">
+      <h3>Sugestões Automáticas (Annif-style)</h3>
+      ${suggestionsHtml}
+    </div>
+    <div class="info-panel">
+      <h3>Desacordos: Editorial × Modelo × Clusters</h3>
+      ${disHtml}
+    </div>
+  `;
 }
 
 /* ---------------- Rotulagem pt-BR ---------------- */
@@ -427,10 +509,21 @@ async function loadGovernance() {
 
 /* ---------------- Eventos e Atalhos de Teclado ---------------- */
 function bindEvents() {
-  for (const id of ["filterStatus", "filterType", "filterMode", "filterRelation"]) {
+  for (const id of ["filterStatus", "filterScope", "filterType", "filterMode", "filterRelation"]) {
     document.getElementById(id).addEventListener("change", loadQueue);
   }
   document.getElementById("labelSplitFilter").addEventListener("change", loadLabels);
+
+  document.getElementById("taxonomyPanels").addEventListener("click", async (ev) => {
+    const btn = ev.target.closest("button[data-tax-action]");
+    if (!btn) return;
+    await apiJson(`/api/taxonomy/assignments/${btn.dataset.asg}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision: btn.dataset.taxAction }),
+    });
+    showToast("Classificação SKOS atualizada.");
+    await loadArchitectureAndTaxonomy();
+  });
 
   document.getElementById("queueList").addEventListener("click", (ev) => {
     const btn = ev.target.closest("button[data-action]");
@@ -530,7 +623,7 @@ function bindEvents() {
 async function bootstrap() {
   initTabs();
   bindEvents();
-  await Promise.all([loadSummary(), loadQueue(), loadLabels(), loadBenchmark(), loadGovernance()]);
+  await Promise.all([loadSummary(), loadQueue(), loadArchitectureAndTaxonomy(), loadLabels(), loadBenchmark(), loadGovernance()]);
 }
 
 bootstrap().catch((err) => showToast(err.message));
