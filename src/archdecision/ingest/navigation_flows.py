@@ -11,6 +11,7 @@ Autor: José SEO Ayres (maciotaseo@gmail.com | https://maciota.com.br)
 from __future__ import annotations
 
 from collections import defaultdict
+import io
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
@@ -62,6 +63,34 @@ def _pick_col(df: pd.DataFrame, candidates: list[str]) -> str | None:
     return None
 
 
+def _strip_ga4_preamble(path: Path) -> str:
+    """Remove linhas de metadados iniciadas por `#` que o GA4 UI insere no topo do CSV."""
+    raw_text = path.read_text(encoding="utf-8-sig", errors="replace")
+    lines = raw_text.splitlines()
+    start_idx = 0
+    while start_idx < len(lines) and (not lines[start_idx].strip() or lines[start_idx].lstrip().startswith("#")):
+        start_idx += 1
+    return "\n".join(lines[start_idx:])
+
+
+def _parse_float(raw: Any, default: float = 0.0) -> float:
+    text = str(raw or "").strip()
+    if not text:
+        return default
+    is_pct = text.endswith("%")
+    if is_pct:
+        text = text[:-1].strip()
+    if "," in text and "." not in text:
+        text = text.replace(",", ".")
+    elif "," in text and "." in text:
+        text = text.replace(".", "").replace(",", ".")
+    try:
+        val = float(text)
+    except ValueError:
+        return default
+    return val / 100.0 if is_pct else val
+
+
 def ingest_navigation_transitions(
     csv_path: str | Path,
     site_domain: str,
@@ -72,9 +101,12 @@ def ingest_navigation_transitions(
     if not path.exists():
         return []
 
-    df = pd.read_csv(path, encoding="utf-8-sig", sep=None, engine="python").fillna("")
-    c_src = _pick_col(df, ["source_url", "from_url", "pageReferrer", "Page referrer", "Origem da página"])
-    c_tgt = _pick_col(df, ["target_url", "to_url", "pagePath", "Page path", "Page path and screen class", "Caminho da página"])
+    cleaned_csv = _strip_ga4_preamble(path)
+    if not cleaned_csv.strip():
+        return []
+    df = pd.read_csv(io.StringIO(cleaned_csv), sep=None, engine="python").fillna("")
+    c_src = _pick_col(df, ["source_url", "from_url", "pageReferrer", "Page referrer", "Referenciador da página", "Origem da página"])
+    c_tgt = _pick_col(df, ["target_url", "to_url", "pagePath", "Page path", "Page path and screen class", "Caminho da página e classe da tela", "Caminho da página"])
     c_cnt = _pick_col(df, ["transitions_count", "transitions", "screenPageViews", "Views", "Visualizações", "event_count", "sessions"])
     c_rate = _pick_col(df, ["transition_rate"])
     c_ke = _pick_col(df, ["downstream_key_events", "key_events", "Key events", "Eventos principais", "Eventos-chave", "conversions"])
@@ -95,10 +127,10 @@ def ingest_navigation_transitions(
         tgt = _normalize_internal_url(str(rec[c_tgt]), site_domain)
         if not src or not tgt or src == tgt:
             continue
-        cnt = int(float(rec[c_cnt] or 0)) if c_cnt else 0
-        ke = int(float(rec[c_ke] or 0)) if c_ke else 0
-        br = float(rec[c_br] or 0.0) if c_br else 0.0
-        rate = float(rec[c_rate] or 0.0) if c_rate and str(rec[c_rate]).strip() != "" else -1.0
+        cnt = int(_parse_float(rec[c_cnt])) if c_cnt else 0
+        ke = int(_parse_float(rec[c_ke])) if c_ke else 0
+        br = _parse_float(rec[c_br]) if c_br else 0.0
+        rate = _parse_float(rec[c_rate], default=-1.0) if c_rate and str(rec[c_rate]).strip() != "" else -1.0
         detected_type = str(rec[c_stype]).strip() if c_stype and str(rec[c_stype]).strip() else (source_type or "ga4_referrer_report")
 
         totals_by_src[src] += cnt

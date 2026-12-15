@@ -20,9 +20,9 @@ Em vez de tentar exportar o PDF limitado do *Path Exploration* (Exploração de 
    - Métricas: `sessions`, `engaged_sessions`, `key_events`, `internal_link_clicks` (se existir GTM), `bounce_rate`, `views_per_session`.
 4. **Arquivo 3 — `navigation_transitions.csv`** (reconstrução do fluxograma sem BigQuery):
    - No GA4 **Explorar → Forma Livre**, use:
-     - **Dimensões:** `Page referrer` (Origem da página, filtrada para conter o domínio do cliente) + `Page path and screen class` (Caminho da página).
-     - **Métricas:** `Views` (Visualizações), `Key events` (Eventos principais) e `Bounce rate` (Taxa de rejeição).
-   - Exporte como CSV para `data/raw/<snapshot>/navigation_transitions.csv`.
+     - **Dimensões (arrastar para *Linhas*):** `Referenciador da página` (`Page referrer`, filtrada para conter o domínio do cliente) + `Caminho da página e classe da tela` (`Page path and screen class`).
+     - **Métricas (arrastar para *Valores*):** `Visualizações` (`Views`), `Eventos principais` (`Key events`) e `Taxa de rejeição` (`Bounce rate`).
+   - Exporte como CSV para `raw\navigation_transitions.csv` (o ArchDecision já remove automaticamente as linhas `#` de cabeçalho do GA4, lê cabeçalhos em pt-BR/en-US e converte `%` e vírgula decimal).
    - O `ArchDecision` normaliza os caminhos internos e cruza automaticamente com os links reais do Screaming Frog.
 
 ---

@@ -5,7 +5,7 @@
 | Campo | Valor |
 | :--- | :--- |
 | **Código do Documento** | `DOC-ARCH-MAN-001` |
-| **Versão do Manual** | `1.4.0` (compatível com **ArchDecision `v0.9.0`**) |
+| **Versão do Manual** | `1.4.1` (compatível com **ArchDecision `v0.9.0`**) |
 | **Status** | `Aprovado` |
 | **Data da Versão** | `2026-12-15` |
 | **Autor** | José SEO Ayres (`maciotaseo@gmail.com` · [https://maciota.com.br](https://maciota.com.br)) |
@@ -25,6 +25,7 @@
 | `1.3.1` | `2026-12-15` | José SEO Ayres | Ajuste da pasta padrão da auditoria para subpasta `Arquitetura\` (`021663f`). |
 | `1.3.2` | `2026-12-15` | José SEO Ayres | Correção da ordem da hierarquia para `E:\Clientes\Neil Patel\Clientes\<Cliente>\Arquitetura\<AAAA-MM>\`. |
 | `1.4.0` | `2026-12-15` | José SEO Ayres | Contextualização da desativação da API gratuita do Gemini no Screaming Frog; fluxo oficial com `Store HTML` (`Bulk Export → Web → All Page Source`), `build-html-manifest` e fallback seguro `fetch-htmls` (`ArchDecision v0.9.0`). |
+| `1.4.1` | `2026-12-15` | José SEO Ayres | Atualização dos rótulos reais do GA4 pt-BR (`Referenciador da página`, `Caminho da página e classe da tela`, `Visualizações`, `Eventos principais`, `Taxa de rejeição`), instruções de *Linhas/Valores* e suporte automático a cabeçalho `#` e `%` do export GA4. |
 
 ---
 
@@ -189,11 +190,11 @@ No GA4: **Relatórios → Engajamento → Páginas de destino** (mesma janela da
 #### Arquivo 6: `navigation_transitions.csv` (**Recomendado — Fluxo de Navegação sem BigQuery**)
 > Não tente exportar o PDF do *Path Exploration* do GA4. Faça este relatório de 2 minutos:
 1. No GA4, abra **Explorar → Em branco (Forma Livre)**.
-2. Adicione as dimensões: **`Page referrer`** (Origem da página) e **`Page path and screen class`** (Caminho da página).
-3. Adicione as métricas: **`Views`** (Visualizações), **`Key events`** (Eventos principais) e **`Bounce rate`** (Taxa de rejeição).
-4. Arraste `Page referrer` e `Page path and screen class` para **Linhas** e as 3 métricas para **Valores**.
-5. Em **Filtros**, adicione: `Page referrer` **contém** `acme.com.br` (assim saem acessos externos e ficam só transições internas!).
-6. Clique no ícone de **Exportar → CSV** e salve como `navigation_transitions.csv`.  
+2. Em **Dimensões**, adicione: **`Referenciador da página`** (`Page referrer`) e **`Caminho da página e classe da tela`** (`Page path and screen class`).
+3. Em **Métricas**, adicione: **`Visualizações`** (`Views`), **`Eventos principais`** (`Key events`) e **`Taxa de rejeição`** (`Bounce rate`).
+4. Arraste as 2 dimensões para **Linhas** e as 3 métricas para **Valores** (se **Valores** ficar vazio, o GA4 exibe *"Não há dados disponíveis"*).
+5. Em **Filtros**, adicione: `Referenciador da página` **contém** `<dominio>` (assim saem acessos externos e ficam só transições internas; o relatório também revela eventuais saltos mistos entre `http://` e `https://`).
+6. Clique no ícone de **Exportar → CSV** e salve como `navigation_transitions.csv` (o ArchDecision já ignora as linhas `#` do topo e aceita `%`/vírgula decimal automaticamente).  
 *(Se o cliente tiver BigQuery, rode a query pronta de `docs/GA4_AND_BIGQUERY_PLAYBOOK.md` e salve no mesmo arquivo.)*
 
 ---

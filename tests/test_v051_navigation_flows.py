@@ -81,3 +81,25 @@ def test_pilot_embeds_ga4_referrer_flow_without_bigquery(tmp_path: Path):
     assert nav["available"] is True
     assert nav["evidence_source"] == "ga4_referrer_report"
     assert nav["transitions_count"] >= 3
+
+
+def test_ingest_ga4_ptbr_ui_export_with_preamble_and_percent(tmp_path: Path):
+    csv_file = tmp_path / "ga4_ptbr.csv"
+    csv_file.write_text(
+        "# ----------------------------------------\n"
+        "# Master Certificações\n"
+        "# ----------------------------------------\n"
+        "Referenciador da página,Caminho da página e classe da tela,Visualizações,Taxa de rejeição,Eventos principais\n"
+        ",Total,661,\"26,17%\",2\n"
+        "https://master.org.br/produtos/,/,4,0%,2\n"
+        "http://master.org.br/,/consultas-publicas/,1,100%,0\n"
+        "http://master.org.br/,/en/anatel-act/,2,\"50,5%\",0\n",
+        encoding="utf-8",
+    )
+
+    records = ingest_navigation_transitions(csv_file, site_domain="master.org.br")
+    assert len(records) == 3
+    by_target = {r.target_url: r for r in records}
+    assert by_target["https://master.org.br/"].downstream_key_events == 2
+    assert by_target["https://master.org.br/consultas-publicas"].target_bounce_rate == 1.0
+    assert by_target["https://master.org.br/en/anatel-act"].target_bounce_rate == 0.505
