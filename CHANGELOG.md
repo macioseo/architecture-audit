@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.3.0] — 2026-12-15 (Etapa C)
+
+### Adicionado
+- **Web UI v0.2 (`web/static/`):**
+  - Exibição completa dos 7 campos padronizados nos cards (escopo `pontual`/`template`/`estrutural`, `document_id`, alternativa descartada), filtro por escopo e botão **Marcar inconclusivo** (`inconclusive`).
+  - Nova aba **Mapa & Taxonomia SKOS** exibindo Pergunta 1 (encontrável por caminhos editoriais × dependência global), papéis GOV.UK, vocabulário controlado, sugestões automáticas e desacordos, com botões para aprovar/rejeitar conceitos.
+- **API (`web/api.py` + `storage/ledger.py`):** filtro `change_scope` em `GET /api/interventions` e novo endpoint `POST /api/taxonomy/assignments/{assignment_id}/review`.
+- **Cenário Portal de Vagas (`ingest/jobs_portal_pilot.py` + `cli.py`):** comando `seed-jobs-pilot` validando a separação GOV.UK/SKOS entre conceito (`SEO Técnico`), hub (`/vagas/seo-tecnico`), facetas (`remoto`, `sênior`), coleção editorial e jornada internacional.
+- **Testes:** `tests/test_v03_ui_and_jobs_portal.py` (**18 passed** no total).
+
 ## [0.2.0] — 2026-12-15 (Etapas A + B)
 
 ### Adicionado
