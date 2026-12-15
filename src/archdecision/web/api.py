@@ -64,8 +64,12 @@ class ConceptReviewPayload(BaseModel):
 
 def create_app(root_dir: str | Path = ".") -> FastAPI:
     root = Path(root_dir).resolve()
-    db_path = root / "data" / "ledger.sqlite"
-    proc_dir = root / "data" / "processed"
+    if (root / "ledger.sqlite").exists() or (root / "raw").exists():
+        db_path = root / "ledger.sqlite"
+        proc_dir = root / "processed"
+    else:
+        db_path = root / "data" / "ledger.sqlite"
+        proc_dir = root / "data" / "processed"
     static_dir = Path(__file__).resolve().parent / "static"
 
     ledger = GovernanceLedger(db_path)

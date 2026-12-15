@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+from datetime import datetime
 from pathlib import Path
 
 from archdecision.adapters.bigquery_export import export_bigquery_ndjson
@@ -52,8 +54,80 @@ from archdecision.verify.experiment_guard import audit_experiment_split, propose
 from archdecision.verify.html_checker import verify_intervention_in_html
 
 
+DEFAULT_CLIENTS_BASE = Path(r"E:\Clientes\Neil Patel\Clientes")
+
+
 def _default_paths(root: Path) -> tuple[Path, Path, Path]:
     return root / "data" / "raw", root / "data" / "processed", root / "data" / "ledger.sqlite"
+
+
+def resolve_audit_workspace(
+    root: Path,
+    client: str | None = None,
+    period: str | None = None,
+    clients_base: str | None = None,
+    audit_dir: str | None = None,
+) -> tuple[Path, Path, Path, Path]:
+    """Resolve (workspace_root, raw_root, proc_root, db_path) para piloto local ou pasta de cliente.
+
+    Quando `--audit-dir` ou `--client` é informado, isola os dados em:
+    `E:\\Clientes\\Neil Patel\\Clientes\\<nome de cliente>\\<ano-mes>\\`
+    com subpastas `raw\\`, `processed\\` e `ledger.sqlite`.
+    """
+    if audit_dir:
+        ws = Path(audit_dir).resolve()
+        return ws, ws / "raw", ws / "processed", ws / "ledger.sqlite"
+
+    if client:
+        base = Path(
+            clients_base
+            or os.environ.get("ARCHDECISION_CLIENTS_DIR")
+            or DEFAULT_CLIENTS_BASE
+        )
+        per = period or datetime.now().strftime("%Y-%m")
+        ws = (base / client.strip() / per.strip()).resolve()
+        return ws, ws / "raw", ws / "processed", ws / "ledger.sqlite"
+
+    raw_root, proc_root, db_path = _default_paths(root)
+    return root, raw_root, proc_root, db_path
+
+
+def init_audit_workspace(workspace_dir: Path, domain: str = "") -> dict[str, str]:
+    """Cria a estrutura padronizada de pasta de auditoria do cliente/mês."""
+    raw_dir = workspace_dir / "raw"
+    html_dir = raw_dir / "html_snapshots"
+    proc_dir = workspace_dir / "processed"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    html_dir.mkdir(parents=True, exist_ok=True)
+    proc_dir.mkdir(parents=True, exist_ok=True)
+
+    biz_tpl = raw_dir / "business_metadata_template.csv"
+    if not biz_tpl.exists():
+        biz_tpl.write_text(
+            "url,offer_name,segment,lead_value_brl,proof_inventory_count,author_name,author_credential,last_reviewed_at\n"
+            f"https://{domain or 'exemplo.com.br'}/servico-principal,Servico Principal,b2b,5000,3,Autor Especialista,Especialista SEO,2026-12-01\n",
+            encoding="utf-8-sig",
+        )
+
+    manifest_tpl = raw_dir / "html_manifest_template.json"
+    if not manifest_tpl.exists():
+        manifest_tpl.write_text(
+            json.dumps(
+                {f"https://{domain or 'exemplo.com.br'}/": "html_snapshots/home.html"},
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+
+    return {
+        "workspace_dir": str(workspace_dir),
+        "raw_dir": str(raw_dir),
+        "html_snapshots_dir": str(html_dir),
+        "processed_dir": str(proc_dir),
+        "business_metadata_template": str(biz_tpl),
+        "html_manifest_template": str(manifest_tpl),
+    }
 
 
 def run_seed_pilot(
@@ -377,8 +451,19 @@ def main(argv: list[str] | None = None) -> None:
         prog="archdecision",
         description="ArchDecision — Motor de Decisões e Governança sobre Arquitetura Web",
     )
-    parser.add_argument("--root", default=".", help="Diretório raiz do projeto")
+    parser.add_argument("--root", default=".", help="Diretório raiz do projeto (modo piloto)")
+    parser.add_argument("--client", default=None, help="Nome do cliente (usa <clients-base>/<cliente>/<ano-mes>)")
+    parser.add_argument("--period", default=None, help="Período ano-mês da auditoria (ex.: 2026-12)")
+    parser.add_argument(
+        "--clients-base",
+        default=None,
+        help=r"Pasta base dos clientes (padrão: E:\Clientes\Neil Patel\Clientes)",
+    )
+    parser.add_argument("--audit-dir", default=None, help="Caminho completo direto da pasta da auditoria")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_init = sub.add_parser("init-audit", help="Cria estrutura de pastas do cliente/mês em Neil Patel\\Clientes")
+    p_init.add_argument("--domain", default="")
 
     p_seed = sub.add_parser("seed-pilot", help="Gera e processa o dataset piloto completo em pt-BR")
     p_seed.add_argument("--snapshot", default="pilot_v1")
@@ -391,9 +476,9 @@ def main(argv: list[str] | None = None) -> None:
     p_jobs.add_argument("--reranker", default="feature_next_step")
 
     p_ing = sub.add_parser("ingest-sf", help="Ingere exports reais do Screaming Frog + GSC/GA4")
-    p_ing.add_argument("--snapshot", required=True)
+    p_ing.add_argument("--snapshot", default=None, help="ID do snapshot (padrão: <periodo> quando --client for usado)")
     p_ing.add_argument("--domain", required=True)
-    p_ing.add_argument("--raw-dir", required=True)
+    p_ing.add_argument("--raw-dir", default=None, help="Pasta raw (padrão: <pasta_cliente>/<ano-mes>/raw)")
     p_ing.add_argument("--period-start", default="2026-11-01")
     p_ing.add_argument("--period-end", default="2026-11-30")
     p_ing.add_argument("--embedding", default="tfidf_svd")
@@ -438,17 +523,28 @@ def main(argv: list[str] | None = None) -> None:
 
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
-    _, proc_root, db_path = _default_paths(root)
+    ws_root, raw_root, proc_root, db_path = resolve_audit_workspace(
+        root=root,
+        client=args.client,
+        period=args.period,
+        clients_base=args.clients_base,
+        audit_dir=args.audit_dir,
+    )
 
-    if args.command == "seed-pilot":
+    if args.command == "init-audit":
+        if not args.client and not args.audit_dir:
+            raise SystemExit("Informe --client \"Nome\" (e opcionalmente --period 2026-12) ou --audit-dir.")
+        print(json.dumps(init_audit_workspace(ws_root, domain=args.domain), indent=2, ensure_ascii=False))
+    elif args.command == "seed-pilot":
         res = run_seed_pilot(root, args.snapshot, args.embedding, args.reranker)
         print(json.dumps(res, indent=2, ensure_ascii=False))
     elif args.command == "seed-jobs-pilot":
         res = run_jobs_pilot(root, args.snapshot, args.embedding, args.reranker)
         print(json.dumps(res, indent=2, ensure_ascii=False))
     elif args.command == "ingest-sf":
-        raw_dir = Path(args.raw_dir)
-        pages, sections, edges, sf_df = ingest_screaming_frog_export(args.snapshot, raw_dir)
+        snap_id = args.snapshot or (args.period or datetime.now().strftime("%Y-%m"))
+        raw_dir = Path(args.raw_dir) if args.raw_dir else raw_root
+        pages, sections, edges, sf_df = ingest_screaming_frog_export(snap_id, raw_dir)
         behavior = join_gsc_ga4_at_url_period(
             site_domain=args.domain,
             gsc_csv_path=raw_dir / "gsc_pages.csv",
@@ -457,27 +553,92 @@ def main(argv: list[str] | None = None) -> None:
             period_end=args.period_end,
         )
         store = AnalyticalStore(proc_root)
-        store.save_snapshot_data(args.snapshot, pages, sections, edges, behavior, sf_df)
+        store.save_snapshot_data(snap_id, pages, sections, edges, behavior, sf_df)
         emb = create_embedding_provider(args.embedding)
         rr = create_reranker(args.reranker)
         retriever = HybridNextStepRetriever(pages, sections, emb, rr)
         ledger = GovernanceLedger(db_path)
-        ledger.register_snapshot(args.snapshot, args.domain, "screaming_frog", "v1.0", emb.model_id, rr.model_id)
+        ledger.register_snapshot(snap_id, args.domain, "screaming_frog", "v2.0", emb.model_id, rr.model_id)
+        docs = [
+            DocumentRecord(
+                document_id=p.document_id,
+                site_domain=args.domain,
+                canonical_url=p.canonical_url or p.url,
+                current_url=p.url,
+                presentation_role=p.presentation_role,
+                first_seen_snapshot=snap_id,
+                latest_snapshot=snap_id,
+                latest_content_hash=p.content_hash,
+                known_urls=[p.url],
+            )
+            for p in pages
+            if p.http_status == 200 and p.document_id
+        ]
+        if docs:
+            ledger.upsert_documents(docs)
+
         money_pages = [u.strip() for u in (args.money_pages or "").split(",") if u.strip()]
         engine = DecisionEngine(
-            args.snapshot,
+            snap_id,
             args.domain,
             pages,
             sections,
             edges,
             behavior,
             retriever,
-            store.load_sf_baseline(args.snapshot),
+            store.load_sf_baseline(snap_id),
             money_page_urls=money_pages,
         )
         queue = engine.generate_queue()
         saved = ledger.upsert_interventions(queue)
-        print(json.dumps({"snapshot_id": args.snapshot, "pages": len(pages), "sections": len(sections), "interventions": saved}, indent=2))
+        three_maps = engine.audit_three_maps()
+        (store.snapshot_dir(snap_id) / "three_maps_audit.json").write_text(
+            json.dumps(three_maps, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        detected_clusters = [
+            DetectedCluster(
+                cluster_id=c["cluster_id"],
+                label=c["cluster_id"].replace("cluster_", "").replace("_", " ").title(),
+                member_urls=[u["url"] for u in c["published_urls"]],
+                disagreement_notes=c["disagreements"],
+            )
+            for c in three_maps.get("clusters", [])
+        ]
+        transitions = ingest_navigation_transitions(raw_dir / "navigation_transitions.csv", args.domain)
+        arch_map = build_architecture_map(
+            snapshot_id=snap_id,
+            site_domain=args.domain,
+            pages=pages,
+            edges=edges,
+            behavior=behavior,
+            three_maps=three_maps,
+            concepts=[],
+            editorial_assignments=[],
+            suggested_assignments=[],
+            detected_clusters=detected_clusters,
+            html_schema_audit=audit_html_snapshots_directory(raw_dir),
+            navigation_flow_audit=cross_check_offered_vs_observed_paths(pages, edges, transitions, args.domain),
+            template_ux_audit=audit_template_samples_from_dir(raw_dir),
+            crux_audit=load_crux_csv(raw_dir / "crux_metrics.csv"),
+            money_page_urls=money_pages,
+        )
+        artifacts = export_audit_artifacts(store.snapshot_dir(snap_id) / "artifacts", arch_map, queue)
+        deliverables = export_deliverables_bundle(store.snapshot_dir(snap_id) / "deliverables", arch_map, queue)
+        print(
+            json.dumps(
+                {
+                    "workspace_dir": str(ws_root),
+                    "snapshot_id": snap_id,
+                    "pages": len(pages),
+                    "sections": len(sections),
+                    "interventions": saved,
+                    "audit_artifacts": artifacts,
+                    "deliverables": deliverables,
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
     elif args.command == "export-llm-pack":
         ledger = GovernanceLedger(db_path)
         print(json.dumps(export_evidence_pack(ledger, root / args.output, status=args.status), indent=2, ensure_ascii=False))
@@ -552,7 +713,7 @@ def main(argv: list[str] | None = None) -> None:
         import uvicorn
         from archdecision.web.api import create_app
 
-        app = create_app(root)
+        app = create_app(ws_root)
         uvicorn.run(app, host=args.host, port=args.port)
 
 
