@@ -49,9 +49,9 @@ def test_deliverables_bundle_generates_valid_gdocs_docx_guide_jira_and_pptx(tmp_
     full_docx_text = "\n".join(p.text for p in doc.paragraphs)
     assert "Resumo Executivo" in full_docx_text
 
-    # Valida PPTX tem os 12 slides do template, cores e zero menção explícita a 'nível gerencial'
+    # Valida PPTX tem os 15 slides (12 base + 3 de Taxonomia, Pilares & Topic Clusters)
     prs = Presentation(deliv["executive_pptx"])
-    assert len(prs.slides) == 12
+    assert len(prs.slides) == 15
     slide_texts = []
     for slide in prs.slides:
         for shape in slide.shapes:
@@ -59,6 +59,9 @@ def test_deliverables_bundle_generates_valid_gdocs_docx_guide_jira_and_pptx(tmp_
                 slide_texts.append(shape.text_frame.text)
     joined_slides = "\n".join(slide_texts)
     assert "Arquitetura da Informação" in joined_slides
+    assert "Taxonomia & Categorias (Site)" in joined_slides
+    assert "Pilares & Money Pages" in joined_slides
+    assert "Topic Clusters do Blog" in joined_slides
     assert "Quais são os próximos passos?" in joined_slides
     assert "Obrigado!" in joined_slides
     assert "nível gerencial" not in joined_slides.lower()

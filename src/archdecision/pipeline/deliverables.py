@@ -977,6 +977,98 @@ def write_executive_pptx(
         font_size=15, color_hex=HEX_DARK,
     )
 
+    # Slide 6B — Taxonomia, Categorias & Estrutura do Site como um Todo
+    tca = arch_map.get("taxonomy_and_clusters_analysis", {})
+    site_tax = tca.get("site_taxonomy", {})
+    mp_cl = tca.get("money_pages_clusters", {})
+    blog_cl = tca.get("blog_clusters", {})
+
+    s_tax = prs.slides.add_slide(blank)
+    _set_slide_bg(s_tax, "FFFFFF")
+    _add_template_header(
+        s_tax,
+        "Taxonomia & Categorias (Site)",
+        "Separação entre hierarquia de URLs, arquivos de categoria/autor do CMS e clusters editoriais.",
+    )
+    top_dirs_txt = "\n".join(
+        f"  • {d['prefix']}: {d['count']} página(s)" for d in site_tax.get("top_directories", [])[:5]
+    ) or "  • Sem distribuição de diretórios calculada."
+    lang_txt = ", ".join(f"/{k}/ ({v})" for k, v in site_tax.get("multilingual_counts", {}).items()) or "único idioma"
+    _add_textbox(
+        s_tax, 0.8, 2.25, 5.6, 4.5,
+        "Raio-X estrutural do site (HTTP 200):\n\n"
+        f"• Páginas na raiz plana (/slug/): {site_tax.get('root_flat_pages', 0)} · Subdiretórios: {site_tax.get('subdirectory_pages', 0)}\n"
+        f"• Arquivos de taxonomia CMS (/categoria/, /autor/, /tag/): {site_tax.get('cms_taxonomy_archives', 0)}\n"
+        f"• Idiomas detectados: {lang_txt}\n\n"
+        f"Principais diretórios:\n{top_dirs_txt}",
+        font_size=13, color_hex=HEX_INK,
+    )
+    site_pond_txt = "\n\n".join(f"• {p}" for p in site_tax.get("ponderation", [])[:3]) or "• Definir taxonomia editorial SKOS."
+    _add_textbox(
+        s_tax, 6.7, 2.25, 5.8, 4.5,
+        "Ponderação & Recomendações:\n\n" + site_pond_txt,
+        font_size=13, color_hex=HEX_DARK,
+    )
+
+    # Slide 6C — Pilares & Topic Clusters das Páginas de Dinheiro (Money Pages)
+    s_mpc = prs.slides.add_slide(blank)
+    _set_slide_bg(s_mpc, "FFFFFF")
+    _add_template_header(
+        s_mpc,
+        "Pilares & Money Pages",
+        "Como os clusters temáticos e hubs intermediários devem alimentar as páginas de conversão.",
+    )
+    inbound_counts: dict[str, int] = {}
+    for it in interventions:
+        t_clean = it.target_url.split("?")[0].rstrip("/").lower()
+        inbound_counts[t_clean] = inbound_counts.get(t_clean, 0) + 1
+    mp_lines: list[str] = []
+    for row in mp_cl.get("pages", [])[:5]:
+        ukey = row.get("url_key", "")
+        opp = sum(v for k, v in inbound_counts.items() if ukey and ukey in k) or row.get("contextual_opportunities", 0)
+        mp_lines.append(
+            f"• {ukey}\n  Links editoriais: {row.get('editorial_inlinks', 0)} · Menu/Footer: {row.get('global_inlinks', 0)} · Oportunidades detectadas: {opp}"
+        )
+    _add_textbox(
+        s_mpc, 0.8, 2.25, 6.2, 4.5,
+        "Estado dos Pilares Comerciais:\n\n" + ("\n\n".join(mp_lines) or "• Nenhuma Money Page declarada."),
+        font_size=13, color_hex=HEX_INK,
+    )
+    mp_pond_txt = "\n\n".join(f"• {p}" for p in mp_cl.get("ponderation", [])[:3])
+    _add_textbox(
+        s_mpc, 7.2, 2.25, 5.3, 4.5,
+        "Estratégia de Pilarização:\n\n"
+        f"{mp_pond_txt}\n\n"
+        "• Fluxo recomendado: Artigo Satélite → Hub Temático (/categoria/ ou guia pilar) → Money Page.",
+        font_size=13, color_hex=HEX_DARK,
+    )
+
+    # Slide 6D — Topic Clusters do Blog & Conteúdo Editorial
+    s_blog = prs.slides.add_slide(blank)
+    _set_slide_bg(s_blog, "FFFFFF")
+    _add_template_header(
+        s_blog,
+        "Topic Clusters do Blog",
+        "Mapeamento dos macrotemas editoriais, artigos satélites desconectados e plano de interligação.",
+    )
+    cl_lines = "\n".join(
+        f"• {c['cluster_topic']}: {c['pages_count']} pág(s) ({c['disconnected_satellites']} sem link p/ Money Pages)"
+        for c in blog_cl.get("top_clusters", [])[:6]
+    ) or "• Sem clusters editoriais detectados."
+    _add_textbox(
+        s_blog, 0.8, 2.25, 6.0, 4.5,
+        f"Total editorial analisado: {blog_cl.get('total_editorial_pages', 0)} páginas "
+        f"({blog_cl.get('disconnected_satellites', 0)} satélites desconectados)\n\n"
+        f"Principais Topic Clusters:\n{cl_lines}",
+        font_size=13, color_hex=HEX_INK,
+    )
+    blog_pond_txt = "\n\n".join(f"• {p}" for p in blog_cl.get("ponderation", [])[:3])
+    _add_textbox(
+        s_blog, 7.0, 2.25, 5.5, 4.5,
+        "Ponderação & Plano Editorial:\n\n" + blog_pond_txt,
+        font_size=13, color_hex=HEX_DARK,
+    )
+
     # Slide 7 — Divisor 2: NAVEGAÇÃO
     _add_divider_slide(prs, 2, "Conduzir o leitor e os buscadores do conteúdo informativo às páginas de prova e oferta.")
 

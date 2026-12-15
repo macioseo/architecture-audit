@@ -26,6 +26,7 @@ from archdecision.domain.models import ConceptAssignment, DetectedCluster, Taxon
 from archdecision.domain.security import sanitize_csv_cell
 from archdecision.domain.taxonomy import audit_taxonomy_disagreements
 from archdecision.domain.url_architecture import audit_url_architecture_and_facets
+from archdecision.pipeline.topic_clusters_audit import analyze_site_taxonomy_and_clusters
 from archdecision.schemas import BehavioralRecord, InterventionRecord, LinkEdgeRecord, PageRecord
 
 EDITORIAL_ZONES = {"content", "main", "article", "editorial"}
@@ -131,6 +132,11 @@ def build_architecture_map(
         edges=edges,
         money_page_urls=money_page_urls,
     )
+    tax_clusters_audit = analyze_site_taxonomy_and_clusters(
+        pages=pages,
+        edges=edges,
+        money_page_urls=money_page_urls,
+    )
 
     return {
         "snapshot_id": snapshot_id,
@@ -150,6 +156,7 @@ def build_architecture_map(
         "question_1_strategic_findability": strategic_findability,
         "indexability_money_pages_priority": money_pages_audit,
         "taxonomy_vs_classification_vs_clusters": taxonomy_audit,
+        "taxonomy_and_clusters_analysis": tax_clusters_audit,
         "url_architecture_and_facets": url_facet_audit,
         "html_semantics_and_schema": html_schema_audit or {"available": False},
         "navigation_flow_vs_graph": navigation_flow_audit or {"available": False},
