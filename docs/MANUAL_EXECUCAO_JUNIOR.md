@@ -2,176 +2,205 @@
 
 **Autor:** José SEO Ayres (`maciotaseo@gmail.com` · [https://maciota.com.br](https://maciota.com.br))  
 **Sistema:** ArchDecision (`v0.8.0`)  
-**Objetivo:** Permitir que qualquer analista júnior execute uma auditoria completa de Arquitetura da Informação, Linkagem Interna, Indexabilidade (= Entendimento pela Máquina) e Jornada de Conversão do início ao fim — sem pular etapas, sem errar nomes de arquivos/colunas e entregando todos os artefatos prontos para o cliente.
+**Para quem é este manual:** analista júnior executando uma auditoria completa de **Arquitetura da Informação, Linkagem Interna, Indexabilidade (= Entendimento pela Máquina) e Jornada de Conversão** do zero até a entrega final para o cliente.
+
+> **Regra de ouro antes de começar:** siga as fases **na ordem exata** (Fase 0 → Fase 6). Não pule para a Fase 3 antes de validar o checklist da Fase 2.
 
 ---
 
-## Visão Geral do Cronograma e Tempos
+## Mapa Rápido de Fases, Momentos e Tempos
 
-| Etapa | Momento | Tempo Estimado | Quem Faz | Saída Principal |
+| Fase | Momento | Tempo | Responsável | O que precisa sair pronto desta fase |
 | :--- | :--- | :---: | :--- | :--- |
-| **Fase 0 — Alinhamento & Money Pages** | Dia 1 (antes do crawl) | 20 min | Júnior + Dono/Account | Lista de **URLs de Valor** (`money_pages`) + acessos |
-| **Fase 1 — Coleta de Dados** | Dia 1 | 60–90 min | Júnior | CSVs brutos (Screaming Frog, GSC, GA4, Negócio) |
-| **Fase 2 — Organização das Pastas** | Dia 1 | 15 min | Júnior | Pasta `data/raw/<cliente_v1>/` validada |
-| **Fase 3 — Execução do Motor** | Dia 1 | 5–15 min | Júnior (CLI) | Banco atualizado + `architecture_map` + Fila |
-| **Fase 4 — Revisão Humana na Web UI** | Dia 2 | 45–60 min | Júnior + Revisor Sênior | Fila aprovada/rejeitada/inconclusiva + SKOS revisado |
-| **Fase 5 — Geração dos Entregáveis** | Dia 2 | 5 min | Júnior (CLI) | GDocs MD, `.docx`, Guia, Tickets Jira e Slides `.pptx` |
-| **Fase 6 — Pós-Publicação & Medição** | 7–28 dias após deploy | 20 min | Júnior | Verificação `verify-html` + leitura de impacto |
+| **0. Preparação & Money Pages** | Dia 1 (manhã) | 20 min | Júnior + Gestor/Cliente | Ambiente testado + lista de **URLs de Valor** + janela de datas |
+| **1. Coleta das Planilhas** | Dia 1 | 60–90 min | Júnior | CSVs limpos (Screaming Frog + GSC + GA4 + Negócio) |
+| **2. Montagem da Pasta** | Dia 1 | 15 min | Júnior | Pasta `data/raw/<cliente_v1>/` conferida |
+| **3. Execução do Motor** | Dia 1 | 5–15 min | Júnior | Snapshot ingerido no banco + `architecture_map` + Fila gerada |
+| **4. Revisão na Web UI** | Dia 2 | 45–60 min | Júnior + Sênior | Fila revisada (`Aprovado` / `Rejeitado` / `Inconclusivo`) + SKOS |
+| **5. Pacote de Entregáveis** | Dia 2 | 10 min | Júnior | Slides `.pptx`, `.docx`, GDocs `.md`, Guia `.md` e Tickets Jira |
+| **6. Pós-Publicação & Medição** | 7–28 dias após deploy | 20 min | Júnior | Verificação `verify-html` aprovada + leitura de resultados |
 
 ---
 
-## Fase 0 — Pré-Requisitos e Definição de URLs de Valor (20 min)
+## Fase 0 — Preparação do Ambiente e Definição do Escopo (20 min)
 
-**Antes de abrir qualquer ferramenta**, preencha estas 4 informações com o cliente ou gestor da conta:
+### Passo 0.1 — Testar se o sistema está funcionando na sua máquina
+Abra o **PowerShell** na pasta `e:\Clientes\LinkBuilding` e rode:
+```powershell
+$env:PYTHONPATH = "src"
+python --version
+python -m pytest -q
+```
+- **Resultado esperado:** `Python 3.11+` e `36 passed` no final.
+- **Se der erro de módulo não encontrado:** rode `pip install -e .` e repita o teste.
 
-1. **Domínio oficial** (com `https://` e com/sem `www`, ex.: `exemplo.com.br`).
-2. **Lista explícita das URLs de Valor (*Money Pages*):** as páginas que geram dinheiro direto para o proprietário do site (serviços principais, planos/preços, categorias campeãs de receita, hubs de conversão).
-   - **Regra obrigatória:** na auditoria, essas URLs devem ser tratadas com **peso arquitetural igual ou superior ao da própria Home** (profundidade <= 2 e alta concentração de links editoriais).
-3. **Janela de dados:** padrão de **28 dias** ou **90 dias** fechados (use exatamente a mesma janela no GSC e no GA4!).
-4. **Acessos necessários:** Screaming Frog SEO Spider, Google Search Console (GSC), Google Analytics 4 (GA4) e Python instalado na máquina (`e:\Clientes\LinkBuilding`).
+### Passo 0.2 — Preencher a Ficha da Auditoria (antes de abrir ferramentas)
+Confirme com o gestor da conta ou cliente:
+1. **Domínio principal:** ex.: `acme.com.br` (anote se o site oficial usa `www.` ou não — **use sempre o mesmo padrão** em todas as planilhas).
+2. **Lista explícita de URLs de Valor (*Money Pages*):** as páginas que geram dinheiro direto (serviços principais, planos/preços, categorias campeãs de receita).
+   - **Por que isso é obrigatório:** em toda auditoria, essas URLs devem ser tratadas com **peso arquitetural igual ou superior ao da própria Home** (poucos cliques da Home e alta concentração de links editoriais).
+3. **Janela de datas fechada:** escolha **28 dias** ou **90 dias** (ex.: `2026-11-01` a `2026-11-30`). **GSC e GA4 precisam cobrir exatamente as mesmas datas.**
+4. **Nome do snapshot:** padrão `<cliente>_v1` sem espaços nem acentos (ex.: `cliente_acme_v1`).
+
+> **Portão da Fase 0 — Só avance para a Fase 1 se:**
+> - [ ] `pytest` passou na sua máquina.
+> - [ ] Você tem o domínio oficial, as datas exatas e a lista das *Money Pages*.
 
 ---
 
-## Fase 1 — Coleta dos Dados e Montagem das Planilhas (60–90 min)
+## Fase 1 — Coleta de Dados e Montagem das Planilhas (60–90 min)
 
-### Regra de Recorte (80/20 para GSC e GA4)
-Para não travar em sites gigantes, trabalhe no recorte:
-> **Top 100 URLs por Impressões no GSC** $\cup$ **Top 100 URLs por Sessões no GA4** $\cup$ **Todas as Money Pages / Hubs estratégicos**
-
-*(Atenção: remova parâmetros de tracking como `?utm_...`, `?fbclid=...`, `?gclid=...` antes de montar o Top 100.)*
+### Regra de Ouro de Formatação (Evita 90% dos erros)
+Antes de salvar qualquer CSV:
+- Salve sempre como **CSV UTF-8 (delimitado por vírgula)** (nunca `.xlsx` direto).
+- **Números decimais usam ponto** (`.`), nunca vírgula nem `%` (ex.: taxa de rejeição de 34% deve ser `0.34`, não `34%` nem `0,34`).
+- **Remova parâmetros de tracking** das URLs (`?utm_source=...`, `?fbclid=...`, `?gclid=...`) e `#ancoras`.
 
 ---
 
-### 1.1 Exports do Screaming Frog (Obrigatórios)
+### Bloco A — Exports do Screaming Frog (Obrigatórios)
 
-1. Abra o Screaming Frog, configure **Spider → Crawl** e rode o crawl completo do domínio (se o site depender de JS para renderizar conteúdo, ative *JavaScript Rendering*).
-2. Exporte os arquivos abaixo para a pasta do cliente:
+1. Abra o **Screaming Frog SEO Spider**.
+2. Se o site carrega conteúdo principal via JavaScript (React/Next/Vue), vá em **Config → Spider → Rendering → JavaScript** antes de iniciar.
+3. Digite `https://<dominio>` e clique em **Start**. Aguarde chegar a 100%.
 
 #### Arquivo 1: `internal_html.csv` (**OBRIGATÓRIO**)
-No Screaming Frog: aba **Internal** → filtro **HTML** → **Export**.
+No Screaming Frog: aba **Internal** → filtro **HTML** → botão **Export**. Salve como `internal_html.csv`.
 
-| Coluna (Inglês / PT-BR) | Obrigatória? | Para que serve | Exemplo |
+| Coluna (Inglês / PT-BR) | Obrigatória? | O que contém | Exemplo |
 | :--- | :---: | :--- | :--- |
-| `Address` (ou `URL` / `Endereço`) | **Sim** | Identifica cada página | `https://exemplo.com.br/servicos/consultoria` |
-| `Status Code` (ou `Código de status`) | **Sim** | Detecta `200`, `301`, `404`, `500` | `200` |
-| `Indexability` (ou `Indexabilidade`) | **Sim** | `Indexable` vs `Non-Indexable` | `Indexable` |
-| `Meta Robots 1` | Sim | Detecta `noindex`, `nofollow` | `index,follow` |
-| `Canonical Link Element 1` | Sim | Detecta canonical conflitante | `https://exemplo.com.br/servicos/consultoria` |
-| `Title 1` | Sim | Título da página | `Consultoria SEO Técnica \| Exemplo` |
-| `H1-1` | Sim | Tema central da página | `Consultoria de SEO Técnico` |
-| `Crawl Depth` | Sim | Distância em cliques da Home | `2` |
-| `Unique Inlinks` | Sim | Quantos links internos apontam para ela | `14` |
-| `Unique Outlinks` | Opcional | Quantos links saem dela | `22` |
-| `Word Count` | Opcional | Volume de palavras | `1450` |
-| `Cluster` / `Template` / `Page Role` | Opcional | Se não vier, o motor infere pela URL/título | `service` |
+| `Address` (ou `URL` / `Endereço`) | **Sim** | URL completa da página | `https://acme.com.br/servicos/consultoria` |
+| `Status Code` (ou `Código de status`) | **Sim** | Código HTTP | `200` |
+| `Indexability` (ou `Indexabilidade`) | **Sim** | `Indexable` ou `Non-Indexable` | `Indexable` |
+| `Meta Robots 1` | Sim | Diretiva de robôs | `index,follow` |
+| `Canonical Link Element 1` | Sim | Canonical declarada | `https://acme.com.br/servicos/consultoria` |
+| `Title 1` | Sim | Title tag | `Consultoria SEO \| Acme` |
+| `H1-1` | Sim | Primeiro `<h1>` da página | `Consultoria de SEO Técnico` |
+| `Crawl Depth` | Sim | Cliques a partir da Home | `2` |
+| `Unique Inlinks` | Sim | Total de links internos recebidos | `14` |
+| `Unique Outlinks` | Opcional | Total de links internos enviados | `22` |
+| `Word Count` | Opcional | Contagem de palavras | `1450` |
+| `Cluster` / `Template` / `Page Role` | Opcional | Se não existir, o motor infere automaticamente | `service` |
 
-#### Arquivo 2: `all_inlinks.csv` (**OBRIGATÓRIO para mapa completo**)
-No Screaming Frog: **Bulk Export → Links → All Inlinks**.
+#### Arquivo 2: `all_inlinks.csv` (**OBRIGATÓRIO**)
+No Screaming Frog: menu superior **Bulk Export → Links → All Inlinks**. Salve como `all_inlinks.csv`.
 
-| Coluna | Obrigatória? | Para que serve | Exemplo |
+| Coluna | Obrigatória? | O que contém | Exemplo |
 | :--- | :---: | :--- | :--- |
-| `Source` (ou `Origem`) | **Sim** | Página onde o link está | `https://exemplo.com.br/guia-seo` |
-| `Destination` (ou `Destino`) | **Sim** | Para onde o link aponta | `https://exemplo.com.br/servicos/consultoria` |
-| `Anchor` (ou `Texto âncora`) | Sim | Texto clicável do link | `consultoria de SEO técnico` |
-| `Link Position` (ou `Posição do link`) | **Sim** | Separa `Content` de `Navigation`/`Header`/`Footer` | `Content` |
+| `Source` (ou `Origem`) | **Sim** | URL onde o link está | `https://acme.com.br/guia-seo` |
+| `Destination` (ou `Destino`) | **Sim** | URL de destino do link | `https://acme.com.br/servicos/consultoria` |
+| `Anchor` (ou `Texto âncora`) | Sim | Texto clicável | `consultoria de SEO` |
+| `Link Position` (ou `Posição do link`) | **Sim** | `Content`, `Navigation`, `Header`, `Footer`, `Aside` | `Content` |
 | `Status Code` | Sim | Status HTTP do destino | `200` |
-| `Follow` | Opcional | `true` ou `false` (`nofollow`) | `true` |
+| `Follow` | Opcional | `true` ou `false` | `true` |
 
 #### Arquivo 3: `semantically_similar.csv` (**Opcional — Baseline de comparação**)
-Se você configurou embeddings no Screaming Frog: aba **Content → Semantically Similar** → **Export**.
-- Colunas esperadas: `Address`, `Closest Semantically Similar Address`, `Semantic Similarity Score`.
+Se você ativou embeddings no Screaming Frog: aba **Content → Semantically Similar** → **Export**.
+- Colunas: `Address`, `Closest Semantically Similar Address`, `Semantic Similarity Score`.
 
 ---
 
-### 1.2 Exports do Google Search Console e GA4 (Sem precisar de BigQuery)
+### Bloco B — Exports do GSC e GA4 (Sem precisar de BigQuery)
+
+#### Qual recorte de URLs usar? (Regra 80/20)
+Exporte o **Top 100 URLs por Impressões no GSC** + **Top 100 URLs por Sessões no GA4** + **todas as Money Pages** (caso alguma página de preço/serviço não esteja no Top 100 de tráfego).
 
 #### Arquivo 4: `gsc_pages.csv` (**Recomendado**)
-No GSC: **Desempenho → Resultados da pesquisa → Páginas** (mesma janela de 28 ou 90 dias). Exporte e deixe exatamente com estas colunas:
+No Google Search Console: **Desempenho → Resultados da pesquisa → aba Páginas** (mesma janela da Fase 0) → **Exportar**. Ajuste os nomes das colunas para:
 
-| Coluna | Tipo | Exemplo |
+| Coluna | Formato | Exemplo |
 | :--- | :--- | :--- |
-| `landing_url` | URL completa | `https://exemplo.com.br/guia-seo` |
+| `landing_url` | URL completa | `https://acme.com.br/guia-seo` |
 | `impressions` | Inteiro | `42000` |
 | `clicks` | Inteiro | `2850` |
-| `avg_position` | Decimal | `4.1` |
-| `top_queries` | Texto separado por `\|` (opcional) | `auditoria seo\|como fazer auditoria seo` |
+| `avg_position` | Decimal com ponto | `4.1` |
+| `top_queries` | Consultas separadas por `\|` (opcional) | `auditoria seo\|como fazer auditoria seo` |
 
 #### Arquivo 5: `ga4_landing_pages.csv` (**Recomendado**)
-No GA4: **Relatórios → Engajamento → Páginas de destino** (mesmo período do GSC). Normalize removendo `?utm_...` e salve com estas colunas:
+No GA4: **Relatórios → Engajamento → Páginas de destino** (mesma janela da Fase 0). Exporte e ajuste as colunas:
 
-| Coluna | Tipo | Exemplo |
+| Coluna | Formato | Exemplo |
 | :--- | :--- | :--- |
-| `landing_url` | URL completa ou `/caminho` | `https://exemplo.com.br/guia-seo` |
+| `landing_url` | URL completa ou `/caminho` | `https://acme.com.br/guia-seo` |
 | `sessions` | Inteiro | `3100` |
 | `engaged_sessions` | Inteiro | `2150` |
 | `key_events` | Inteiro (conversões/leads) | `18` |
-| `internal_link_clicks` | Inteiro (`0` se não houver GTM) | `190` |
-| `bounce_rate` | Decimal (`0.0` a `1.0`) | `0.34` |
+| `internal_link_clicks` | Inteiro (`0` se não houver evento GTM) | `190` |
+| `bounce_rate` | Decimal de `0.0` a `1.0` (ex.: 34% = `0.34`) | `0.34` |
 
-#### Arquivo 6: `navigation_transitions.csv` (**Recomendado — Substitui o PDF limitado do GA4**)
-No GA4: vá em **Explorar → Em branco (Forma Livre)**:
-- **Dimensões:** `Page referrer` (Origem da página — filtre *Contém* `exemplo.com.br`) e `Page path and screen class` (Caminho da página).
-- **Métricas:** `Views`, `Key events`, `Bounce rate`.
-- Exporte como CSV e salve como `navigation_transitions.csv`. *(Se o cliente tiver BigQuery, rode a query de `docs/GA4_AND_BIGQUERY_PLAYBOOK.md` e salve no mesmo arquivo.)*
+#### Arquivo 6: `navigation_transitions.csv` (**Recomendado — Fluxo de Navegação sem BigQuery**)
+> Não tente exportar o PDF do *Path Exploration* do GA4. Faça este relatório de 2 minutos:
+1. No GA4, abra **Explorar → Em branco (Forma Livre)**.
+2. Adicione as dimensões: **`Page referrer`** (Origem da página) e **`Page path and screen class`** (Caminho da página).
+3. Adicione as métricas: **`Views`** (Visualizações), **`Key events`** (Eventos-chave) e **`Bounce rate`** (Taxa de rejeição).
+4. Arraste `Page referrer` e `Page path and screen class` para **Linhas** e as 3 métricas para **Valores**.
+5. Em **Filtros**, adicione: `Page referrer` **contém** `acme.com.br` (assim saem acessos externos e ficam só transições internas!).
+6. Clique no ícone de **Exportar → CSV** e salve como `navigation_transitions.csv`.  
+*(Se o cliente tiver BigQuery, rode a query pronta de `docs/GA4_AND_BIGQUERY_PLAYBOOK.md` e salve no mesmo arquivo.)*
 
 ---
 
-### 1.3 Planilhas de Negócio, Performance e HTML (Opcionais que elevam a precisão)
+### Bloco C — Negócio, Performance e HTML (Opcionais de Alto Valor)
 
 #### Arquivo 7: `business_metadata.csv` (**Opcional — Camada Comercial & E-E-A-T**)
-Preencha para as principais URLs (especialmente *Money Pages*, cases e guias):
+Crie no Excel/Sheets para as **Money Pages**, cases e principais guias:
 
-| Coluna | O que colocar | Exemplo |
+| Coluna | O que preencher | Exemplo |
 | :--- | :--- | :--- |
-| `url` | URL completa | `https://exemplo.com.br/servicos/consultoria` |
+| `url` | URL completa | `https://acme.com.br/servicos/consultoria` |
 | `offer_name` | Nome do serviço/produto | `Consultoria SEO Técnica` |
 | `segment` | `b2b` ou `b2c` | `b2b` |
-| `lead_value_brl` | Valor médio estimado do lead/venda (R$) | `5800` |
-| `proof_inventory_count` | Qtd de provas reais na página (cases, dados, amostras) | `4` |
-| `author_name` | Nome do autor/revisor | `José SEO Ayres` |
-| `author_credential` | Cargo/credencial visível | `Especialista em SEO Técnico` |
-| `last_reviewed_at` | Data da última revisão (`AAAA-MM-DD`) | `2026-11-20` |
+| `lead_value_brl` | Valor médio estimado do lead/venda (sem `R$`) | `5800` |
+| `proof_inventory_count` | Quantas provas reais existem na página (cases, dados, amostra) | `4` |
+| `author_name` | Nome do autor ou revisor | `José SEO Ayres` |
+| `author_credential` | Cargo/credencial visível na página | `Especialista em SEO Técnico` |
+| `last_reviewed_at` | Data (`AAAA-MM-DD`) | `2026-11-20` |
 
-#### Arquivo 8: `crux_metrics.csv` (**Opcional — Core Web Vitals reais 28d**)
+#### Arquivo 8: `crux_metrics.csv` (**Opcional — Core Web Vitals reais 28 dias**)
 Colunas: `url`, `form_factor` (`PHONE` ou `DESKTOP`), `lcp_p75_ms`, `inp_p75_ms`, `cls_p75`.
 
-#### Pasta 9: `html_snapshots/` + `html_manifest.json` (**Opcional — Habilita auditoria `H1→H2→H3`, `ALT`/filename e `JSON-LD`**)
-- Salve os arquivos `.html` das páginas principais em `html_snapshots/` e crie `html_manifest.json` mapeando `{"https://exemplo.com.br/pagina": "html_snapshots/pagina.html"}`.
-- Se o Screaming Frog exportou HTMLs ou você rodou `template_ux_samples.json` (Playwright), coloque também na pasta.
+#### Pasta 9: `html_snapshots/` + `html_manifest.json` (**Opcional — Ativa auditoria `H1→H2→H3`, Imagens `ALT`/filename e `JSON-LD`**)
+- Quando usar: sempre que quiser auditar estrutura de headings, contexto de imagens e Schema.org.
+- Salve os arquivos `.html` das páginas principais dentro de `html_snapshots/` e crie `html_manifest.json` exatamente neste formato (atenção para não deixar vírgula sobrando após o último item):
+```json
+{
+  "https://acme.com.br/": "html_snapshots/home.html",
+  "https://acme.com.br/servicos/consultoria": "html_snapshots/consultoria.html"
+}
+```
 
 ---
 
-## Fase 2 — Estrutura Exata de Pastas (15 min)
+## Fase 2 — Organização Exata das Pastas (15 min)
 
-Dentro de `e:\Clientes\LinkBuilding\`, crie uma pasta com o nome do cliente e versão do snapshot (ex.: `cliente_acme_v1`):
+Crie a pasta do snapshot em `e:\Clientes\LinkBuilding\data\raw\<nome_do_snapshot>\` e coloque os arquivos exatamente com estes nomes:
 
 ```text
 e:\Clientes\LinkBuilding\data\raw\cliente_acme_v1\
 ├── internal_html.csv            (Obrigatório)
 ├── all_inlinks.csv              (Obrigatório)
-├── semantically_similar.csv     (Opcional - baseline Screaming Frog)
+├── semantically_similar.csv     (Opcional)
 ├── gsc_pages.csv                (Recomendado)
 ├── ga4_landing_pages.csv        (Recomendado)
-├── navigation_transitions.csv   (Recomendado - GA4 Forma Livre ou BigQuery)
-├── business_metadata.csv        (Opcional - oferta, valor lead, provas, autor)
-├── crux_metrics.csv             (Opcional - LCP, INP, CLS reais)
-├── html_manifest.json           (Opcional - ativa auditoria HTML/H1-H3/ALT/JSON-LD)
-└── html_snapshots\              (Opcional - arquivos .html)
+├── navigation_transitions.csv   (Recomendado)
+├── business_metadata.csv        (Opcional)
+├── crux_metrics.csv             (Opcional)
+├── html_manifest.json           (Opcional)
+└── html_snapshots\              (Opcional)
 ```
 
-> **Checklist rápido antes de rodar:**
-> - Todos os CSVs estão salvos em **UTF-8**?
-> - Os domínios batem (`https://` consistente, sem misturar `http://` com `https://`)?
-> - Você já tem a lista das **Money Pages** separada?
+> **Portão da Fase 2 — Só avance para a Fase 3 se:**
+> - [ ] Os nomes dos arquivos estão idênticos (tudo em minúsculas e `.csv`).
+> - [ ] `internal_html.csv` e `all_inlinks.csv` estão presentes e em UTF-8.
+> - [ ] `bounce_rate` no `ga4_landing_pages.csv` está em decimal (`0.34`, não `34%`).
 
 ---
 
 ## Fase 3 — Execução do Motor no Terminal (5–15 min)
 
-Abra o PowerShell na pasta `e:\Clientes\LinkBuilding` e execute os 3 comandos na sequência:
+### Passo 3.1 — Rodar ingestão e gerar Mapa + Fila
+No PowerShell, dentro de `e:\Clientes\LinkBuilding`, cole e ajuste os parâmetros:
 
-### Passo 3.1 — Ingerir o site e gerar o diagnóstico inicial
-*(Substitua `cliente_acme_v1`, `acme.com.br` e as URLs de `--money-pages` pelos dados reais do cliente.)*
 ```powershell
 $env:PYTHONPATH = "src"
 python -m archdecision.cli --root . ingest-sf `
@@ -182,87 +211,87 @@ python -m archdecision.cli --root . ingest-sf `
   --period-end 2026-11-30 `
   --money-pages "https://acme.com.br/servico-principal,https://acme.com.br/planos-precos"
 ```
+- **Resultado esperado:** JSON no terminal mostrando `"snapshot_id": "cliente_acme_v1"`, quantidade de `pages`, `sections` e `interventions` geradas.
 
-### Passo 3.2 — (Opcional) Comparar modelos de embedding se já tiver amostra rotulada
-```powershell
-python -m archdecision.cli --root . benchmark-models --snapshot cliente_acme_v1 --backends tfidf_svd,minilm_multilingual
-```
-
-### Passo 3.3 — Abrir a Web UI para revisão humana
+### Passo 3.2 — Abrir a Web UI de revisão
 ```powershell
 python -m archdecision.cli --root . serve --host 127.0.0.1 --port 8088
 ```
-Acesse no navegador: `http://127.0.0.1:8088`.
+- **Importante:** este terminal ficará ocupado servindo a interface web. **Não feche essa janela** enquanto estiver revisando no navegador (`http://127.0.0.1:8088`). Quando terminar a Fase 4, volte aqui e aperte `Ctrl+C` (ou abra um segundo PowerShell para a Fase 5).
 
 ---
 
 ## Fase 4 — Revisão Humana na Web UI (45–60 min)
 
-**Regra de ouro:** nunca entregue recomendações automáticas ao cliente sem revisão humana.
+Acesse `http://127.0.0.1:8088` e siga esta ordem:
 
 1. **Aba `Fila de intervenções`:**
-   - Navegue com o mouse ou teclado (`J` / `K`).
-   - Para cada card, confira: **Trecho de origem**, **Destino proposto**, **Relação** (`explica`, `compara`, `comprova`, `resolve_objecao`, `leva_a_oferta`, `leva_ao_suporte`), **Escopo** (`pontual` / `template` / `estrutural`) e **Alternativa descartada**.
-   - Ajuste a **Âncora sugerida** se necessário para soar 100% natural no parágrafo.
-   - Tome a decisão:
-     - **Aprovar (`A`):** faz sentido editorial e de negócio.
-     - **Rejeitar com motivo (`R`):** escolha o motivo estruturado (ex.: *Vizinho temático sem utilidade*, *Pitch comercial precoce*, *Trecho autossuficiente*). **Não pule o motivo** — é ele que calibra o motor!
-     - **Marcar inconclusivo:** quando depender de dado faltante ou validação do cliente.
+   - Leia cada cartão começando pelos filtros `P1` e `Escopo: template` / `estrutural`.
+   - Confira: **Trecho**, **Destino**, **Relação** (`explica`, `compara`, `comprova`, `resolve_objecao`, `leva_a_oferta`, `leva_ao_suporte`) e **Alternativa descartada**.
+   - Ajuste a **Âncora sugerida** se precisar deixá-la mais natural para leitura.
+   - Use o mouse ou o teclado (`J`/`K` para navegar, `A` aprovar, `R` rejeitar):
+     - **Aprovar intervenção:** quando faz sentido para o leitor e para o negócio.
+     - **Rejeitar com motivo:** selecione o motivo exato (ex.: *Vizinho temático sem utilidade*, *Pitch comercial precoce*, *Trecho autossuficiente*). Isso ensina onde o motor errou.
+     - **Marcar inconclusivo:** quando faltar prova ou validação do cliente antes de decidir.
 2. **Aba `Mapa & Taxonomia SKOS`:**
-   - Verifique na tabela da **Pergunta 1** quais páginas estratégicas estão com `0` links editoriais.
-   - Aprove ou rejeite as sugestões de conceitos SKOS para eliminar desacordos.
+   - Veja na tabela **Pergunta 1** quais páginas estratégicas estão com `0` links editoriais (dependem só do menu/footer).
+   - Aprove ou rejeite as sugestões de conceitos SKOS.
 3. **Aba `Rotulagem pt-BR`:**
-   - Registre de 10 a 20 novos pares reais do cliente por auditoria (incluindo casos onde a resposta certa é `__NONE__` = nenhum link) para construir a base histórica da agência.
+   - Cadastre de **10 a 20 pares reais** deste cliente (incluindo exemplos onde o ideal é `__NONE__` = nenhum link) para calibrar benchmarks futuros.
 
-*(Dica: se quiser ajuda do Gemini no Antigravity para polir âncoras e lacunas de E-E-A-T das propostas, rode `export-llm-pack`, peça a revisão com base apenas nas evidências exportadas e importe com `import-llm-pack`.)*
+> **Portão da Fase 4 — Só avance para a Fase 5 se:**
+> - [ ] Pelo menos os itens `P1` e `P2` da fila foram revisados (`Aprovado`, `Rejeitado` ou `Inconclusivo`).
+> - [ ] As âncoras aprovadas estão naturais em português.
 
 ---
 
-## Fase 5 — Geração e Entrega do Pacote Final (5 min)
+## Fase 5 — Geração e Entrega do Pacote Final (10 min)
 
-Com a fila revisada, gere os **5 artefatos finais de entrega** no PowerShell:
+### Passo 5.1 — Gerar os 5 entregáveis finais
+Em um PowerShell livre (após parar o `serve` com `Ctrl+C` ou em outra aba do terminal):
 
 ```powershell
 $env:PYTHONPATH = "src"
 python -m archdecision.cli --root . export-deliverables --snapshot cliente_acme_v1
 ```
 
-Os arquivos estarão prontos em `e:\Clientes\LinkBuilding\data\processed\cliente_acme_v1\deliverables\`:
+Abra a pasta `e:\Clientes\LinkBuilding\data\processed\cliente_acme_v1\deliverables\`. Você terá:
 
-| Arquivo Gerado | Onde Usar / Para Quem Entregar |
-| :--- | :--- |
-| `executive_presentation.pptx` | **Reunião de apresentação** com diretoria/cliente (12 slides já formatados no template visual). |
-| `executive_report.docx` | **Relatório formal Word** enviado por e-mail/proposta (mesmas cores e fontes dos slides). |
-| `google_docs_report.md` | **Google Docs colaborativo** (importar/colar Markdown no Drive para comentários do cliente). |
-| `implementation_guide.md` | **Time técnico e redatores** (checklists Dev + Editorial + exemplos exatos por seção). |
-| `jira_tickets.csv` (e `.json`/`.md`) | **Importar direto no Jira** (*Project → Import Issues from CSV*) com todas as lacunas e critérios de aceite. |
-
-*(Além disso, os artefatos base `architecture_map.md/.json` e `interventions_queue.csv/.md` ficam em `data/processed/<snapshot>/artifacts/`.)*
+1. **`executive_presentation.pptx`** — **Apresentação de Slides (12 slides)** pronta para a reunião com o cliente.
+2. **`executive_report.docx`** — **Relatório Word formatado** com a mesma identidade visual dos slides.
+3. **`google_docs_report.md`** — **Para importar no Google Docs:**
+   - No Google Docs: **Arquivo → Abrir → Upload** (selecione o `.md`) **ou** abra o `.md` no editor, copie tudo e use **Editar → Colar de Markdown**.
+4. **`implementation_guide.md`** — **Guia Prático de Implementação** para entregar ao time de Dev e Conteúdo junto com os tickets.
+5. **`jira_tickets.csv`** (e `.json`/`.md`) — **Para importar em massa no Jira:**
+   - No Jira: **Configurações do Projeto (ou Sistema) → Importação Externa de Sistema → CSV**.
+   - Escolha `jira_tickets.csv`, encoding **UTF-8**, e mapeie as 7 colunas (`Issue Key`, `Summary`, `Issue Type`, `Priority`, `Component`, `Labels`, `Description`).
 
 ---
 
-## Fase 6 — Publicação, Verificação e Medição (7 a 28 dias depois)
+## Fase 6 — Pós-Publicação, Verificação e Medição (7 a 28 dias após deploy)
 
-Depois que o time do cliente publicar as mudanças no site:
+Depois que a equipe do cliente publicar as mudanças no site:
 
-1. **Marque as intervenções como `Publicado`** na Web UI (ou confira no site).
-2. **Verifique no HTML ao vivo** se o link foi inserido na seção certa e com a âncora correta:
+1. **Marque os itens aplicados como `Publicado`** na Web UI.
+2. **Confirme no HTML ao vivo** que o link está no parágrafo certo e com a âncora correta:
    ```powershell
    $env:PYTHONPATH = "src"
    python -m archdecision.cli --root . verify-html --intervention-id <ID_DA_INTERVENCAO> --live
    ```
-3. **Meça na sequência correta (sem pular etapas):**
-   - **Dias 1–7:** link presente no HTML + primeiros cliques na transição (`navigation_transitions.csv` / GTM).
-   - **Dias 14–28:** variação de impressões/cliques orgânicos (`gsc_pages.csv`) e eventos-chave/leads no destino (`ga4_landing_pages.csv`).
+   - Resultado esperado: `"passed": true`, `"link_found_in_section": true`, `"anchor_matched": true`.
+3. **Meça na janela correta:**
+   - **7 dias após publicar:** confira se subiram os cliques na transição (`navigation_transitions.csv` / GTM).
+   - **28 dias após publicar:** rode um novo crawl + novo export GSC/GA4 (`cliente_acme_v2`) e compare impressões, cliques e `key_events` nas páginas de origem e destino.
 
 ---
 
-## Resolução Rápida de Problemas Comuns (Troubleshooting)
+## Troubleshooting Rápido (O que fazer se algo falhar)
 
-| Erro / Sintoma | Causa Provável | Como Resolver |
+| Problema / Mensagem | O que aconteceu | Solução imediata |
 | :--- | :--- | :--- |
-| `Arquivo obrigatório não encontrado: internal_html.csv` | Nome do arquivo exportado está diferente (ex.: `internal_all.csv`) | Renomeie exatamente para `internal_html.csv`. |
-| `Coluna de URL ausente em internal_html.csv` | Separador ou encoding estranho ao salvar no Excel | Salve no Excel como **CSV UTF-8 (delimitado por vírgula)** ou exporte direto do Screaming Frog. |
-| `html_semantics_and_schema` aparece `available: false` | Faltou `html_manifest.json` na pasta `raw` | Opcional: exporte os HTMLs ou ignore se o foco daquela rodada for apenas grafo/GSC/GA4. |
-| `uvicorn` / `serve` falha por porta em uso | Já existe outro servidor rodando na porta `8088` | Troque para `--port 8090` e acesse `http://127.0.0.1:8090`. |
-| `verify-html --live` bloqueia a URL | Você testou uma URL `localhost` / IP interno | Por segurança anti-SSRF, `--live` só aceita domínios públicos; para local, use `--html-file caminho.html`. |
+| `Arquivo obrigatório não encontrado: internal_html.csv` | O arquivo foi exportado com outro nome (ex.: `internal_all.csv`) | Renomeie exatamente para `internal_html.csv`. |
+| `Coluna de URL ausente em internal_html.csv` | Excel salvou com separador/encoding errado | Exporte direto do Screaming Frog ou salve como **CSV UTF-8**. |
+| `JSONDecodeError` ao ler `html_manifest.json` | Vírgula sobrando após a última linha ou barra `\` invertida | Use `/` no caminho (`html_snapshots/home.html`) e remova a última vírgula. |
+| `Error: Address already in use` no `serve` | Porta `8088` já ocupada por outro processo | Rode com `--port 8090` e acesse `http://127.0.0.1:8090`. |
+| `verify-html --live` bloqueou a URL | Você passou `localhost` ou IP interno | Por proteção anti-SSRF, `--live` só aceita URL pública; para arquivo local use `--html-file`. |
+| `html_semantics_and_schema` mostra `available: false` | Não há `html_manifest.json` em `raw/` | Normal quando não há HTMLs salvos; se precisar dessa auditoria, adicione a Pasta 9 da Fase 1. |
