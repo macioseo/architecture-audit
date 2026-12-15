@@ -2,13 +2,18 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
-## [Unreleased] — Etapa A (Fundação Senior, Segurança & ADRs)
+## [0.2.0] — 2026-12-15 (Etapas A + B)
 
 ### Adicionado
-- `docs/SECURITY_REVIEW.md`: matriz de risco e licenças para 16 repositórios de referência (GOV.UK, Skosmos/Annif, FastAPI/ADR, Embeddings/PostHog) e controles obrigatórios (Prompt Injection, SSRF, `safetensors`, LGPD/PII, CSV Formula Injection).
-- `ARCHITECTURE.md`: mapa canônico de fronteiras (`domain`, `adapters`, `pipeline`, `evaluation`, `review`) e separações de modelagem.
-- `docs/STAGES.md`: registro enxuto de continuidade entre etapas para economia de memória, tokens e contexto.
-- `docs/adr/0001` a `0004`: ADRs em formato MADR formalizando piloto Python/SQLite/DuckDB, separação GOV.UK (`Document`/`Edition`/`Route`/`PresentationRole`), separação Skosmos/Annif (`TaxonomyConcept`/`ConceptAssignment`/`DetectedCluster`) e contrato padronizado de 7 campos para decisões de clientes.
+- **Segurança (`domain/security.py` + `verify/html_checker.py`):** guarda anti-SSRF bloqueando esquemas não-HTTP(S), hostnames internos e IPs privados/loopback/link-local/metadata + teto de 5 MB em verificações ao vivo + sanitização contra CSV Formula Injection.
+- **Domínio GOV.UK (ADR-0002):** `DocumentRecord`, `PresentationRole` (`topic_hub`, `editorial_collection`, `step_by_step_journey`, `facet`, etc.) e `reconcile_document_id()` resiliente a migrações 301 e trocas de slug.
+- **Taxonomia SKOS × Classificação × Clusters (ADR-0003):** `TaxonomyConcept`, `ConceptAssignment` (`editorial_approved` protegido contra sobrescrita por `model_suggested`), `DetectedCluster` e auditor de desacordos em 3 vias.
+- **Decisão Padronizada de 7 Campos (ADR-0004):** `document_id`, `analyzed_unit`, `observed_problem`, `proposed_decision`, `discarded_alternative`, `page_region`, `change_scope` (`pontual`/`template`/`estrutural` com detecção de padrão recorrente por template) e status `inconclusive`.
+- **2 Artefatos Canônicos de Auditoria (`pipeline/audit_artifacts.py`):** exportação automática de `architecture_map.json/.md` (Pergunta 1 pelo grafo real + dependência de navegação global + desacordos de taxonomia) e `interventions_queue.json/.md/.csv` sanitizado.
+- **Fronteiras hexagonais:** pacotes `domain/`, `adapters/`, `pipeline/`, `evaluation/` e `review/` (com `domain/` 100% puro).
+- **API v0.2:** novos endpoints `GET /api/architecture-map` e `GET /api/taxonomy`.
+- **Governança & Documentação:** `docs/SECURITY_REVIEW.md`, `ARCHITECTURE.md`, `docs/STAGES.md`, ADRs `0001`–`0004` (MADR) e migração SQLite idempotente v0.1 → v0.2.
+- **Testes:** `tests/test_v02_domain_and_security.py` elevando a suíte para **16 testes automatizados**.
 
 ## [0.1.0] — 2026-12-15
 

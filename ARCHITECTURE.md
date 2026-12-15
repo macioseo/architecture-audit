@@ -30,7 +30,7 @@ src/archdecision/
 └── review/        # FastAPI REST + Web UI ergonômica (nunca roda crawl/embeddings no request HTTP)
 ```
 
-*(Nota: na release `v0.1.0` os módulos ainda vivem sob `ingest/`, `retrieval/`, `decisions/`, `eval/`, `verify/`, `storage/`, `web/`. A migração limpa com compatibilidade ocorre na **Etapa B**.)*
+*(Fronteiras ativas desde `v0.2.0`: `domain/` é 100% puro sem dependências de camadas externas; `adapters/`, `pipeline/`, `evaluation/` e `review/` expõem os contratos canônicos preservando compatibilidade com os submódulos internos.)*
 
 ---
 
