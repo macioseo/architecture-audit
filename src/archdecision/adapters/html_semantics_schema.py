@@ -13,13 +13,28 @@ Autor: José SEO Ayres (maciotaseo@gmail.com | https://maciota.com.br)
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
 
-from archdecision.retrieval.lexical import fold_pt
+from archdecision.retrieval.lexical import fold_pt, tokenize_pt
+
+GENERIC_HEADINGS = {
+    "introducao", "conclusao", "saiba mais", "veja tambem", "resumo",
+    "leia mais", "sobre", "detalhes", "informacoes", "outros",
+}
+GENERIC_ALT_VALUES = {
+    "imagem", "image", "foto", "photo", "banner", "img", "figura",
+    "ilustracao", "sem titulo", "untitled", "thumbnail", "thumb",
+}
+OPAQUE_FILENAME_RE = re.compile(
+    r"^(img[_-]?\d+|dsc[_-]?\d+|whatsapp[-_ ]?image.*|screenshot.*|captura.*|image\d+|foto\d+|[0-9a-f]{12,}|[0-9_-]{5,})$",
+    re.IGNORECASE,
+)
 
 
 def _extract_jsonld_items(soup: BeautifulSoup) -> tuple[list[dict[str, Any]], list[str]]:
@@ -88,15 +103,82 @@ def audit_single_html_document(url: str, html: str) -> dict[str, Any]:
     }
     missing_landmarks = [k for k, present in landmarks.items() if not present]
 
-    # Hierarquia de headings (h1..h6)
+    # Hierarquia de headings (h1..h6) + coerência semântica H1 -> H2 -> H3 (ADR-0005)
     headings = [(int(tag.name[1]), tag.get_text(" ", strip=True)) for tag in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"])]
-    h1_count = sum(1 for lvl, _ in headings if lvl == 1)
+    h1_texts = [txt for lvl, txt in headings if lvl == 1]
+    h1_count = len(h1_texts)
+    h1_tokens = set(tokenize_pt(h1_texts[0])) if h1_texts else set()
+
     heading_skips: list[str] = []
+    generic_or_weak_headings: list[str] = []
+    heading_outline: list[dict[str, Any]] = []
     prev_lvl = 0
+    current_h2 = ""
     for lvl, txt in headings:
         if prev_lvl > 0 and lvl > prev_lvl + 1:
             heading_skips.append(f"h{prev_lvl} -> h{lvl} ('{txt[:40]}')")
+        if lvl == 2:
+            current_h2 = txt
+        folded_h = fold_pt(txt)
+        if lvl in {2, 3} and folded_h in GENERIC_HEADINGS:
+            generic_or_weak_headings.append(f"h{lvl}: '{txt}' (genérico — não especifica o tema do pai)")
+        heading_outline.append(
+            {
+                "level": f"h{lvl}",
+                "text": txt[:90],
+                "parent": h1_texts[0][:60] if lvl == 2 and h1_texts else (current_h2[:60] if lvl == 3 else ""),
+            }
+        )
         prev_lvl = lvl
+
+    # Auditoria de Imagens Editoriais: ALT text + Nome do Arquivo (ADR-0005)
+    editorial_scope = soup.find("main") or soup.find("article") or soup.body or soup
+    img_tags = editorial_scope.find_all("img") if editorial_scope else []
+    images_total = len(img_tags)
+    images_missing_alt = 0
+    images_generic_alt = 0
+    images_opaque_filename = 0
+    images_contextual_ok = 0
+    image_findings: list[dict[str, Any]] = []
+
+    for img in img_tags:
+        role = str(img.get("role") or "").lower()
+        alt_raw = img.get("alt")
+        if role in {"presentation", "none"} and alt_raw == "":
+            continue
+        src = str(img.get("src") or img.get("data-src") or "").strip()
+        filename = Path(urlparse(src).path).stem if src else ""
+        alt_clean = str(alt_raw).strip() if alt_raw is not None else ""
+        alt_folded = fold_pt(alt_clean)
+
+        img_issues: list[str] = []
+        if not alt_clean:
+            images_missing_alt += 1
+            img_issues.append("ALT text ausente ou vazio em imagem editorial.")
+        elif alt_folded in GENERIC_ALT_VALUES or len(alt_clean) < 5:
+            images_generic_alt += 1
+            img_issues.append(f"ALT text genérico ('{alt_clean}').")
+
+        if not filename or OPAQUE_FILENAME_RE.match(filename):
+            images_opaque_filename += 1
+            img_issues.append(f"Nome de arquivo opaco/não descritivo ('{filename or src}').")
+
+        # Verifica conexão de contexto entre (ALT + filename) e o tema do H1
+        img_tokens = set(tokenize_pt(f"{alt_clean} {filename.replace('-', ' ').replace('_', ' ')}"))
+        context_overlap = sorted(img_tokens & h1_tokens) if h1_tokens else []
+        if not img_issues:
+            images_contextual_ok += 1
+
+        if img_issues:
+            image_findings.append(
+                {
+                    "src": src,
+                    "filename": filename,
+                    "alt": alt_clean,
+                    "h1_context_terms_matched": context_overlap,
+                    "issues": img_issues,
+                }
+            )
 
     # Links falsos / dependentes de JS
     uncrawlable_links: list[dict[str, str]] = []
@@ -130,6 +212,12 @@ def audit_single_html_document(url: str, html: str) -> dict[str, Any]:
         issues.append(f"Contagem de <h1> fora do padrão ({h1_count} encontrados).")
     if heading_skips:
         issues.append(f"Salto na hierarquia de headings: {heading_skips[0]}.")
+    if generic_or_weak_headings:
+        issues.append(f"{len(generic_or_weak_headings)} heading(s) genérico(s) que não especificam o pai H1/H2.")
+    if images_missing_alt or images_generic_alt or images_opaque_filename:
+        issues.append(
+            f"Contexto de imagens incompleto: {images_missing_alt} sem ALT, {images_generic_alt} ALT genérico, {images_opaque_filename} filename opaco."
+        )
     if uncrawlable_links:
         issues.append(f"{len(uncrawlable_links)} link(s) não rastreável(is) (#, javascript: ou onclick).")
     if jsonld_errors:
@@ -145,6 +233,16 @@ def audit_single_html_document(url: str, html: str) -> dict[str, Any]:
         "missing_landmarks": missing_landmarks,
         "h1_count": h1_count,
         "heading_skips": heading_skips,
+        "generic_or_weak_headings": generic_or_weak_headings,
+        "heading_outline": heading_outline[:20],
+        "images_audit": {
+            "total_editorial_images": images_total,
+            "contextual_ok": images_contextual_ok,
+            "missing_alt": images_missing_alt,
+            "generic_alt": images_generic_alt,
+            "opaque_filename": images_opaque_filename,
+            "findings": image_findings[:10],
+        },
         "uncrawlable_links_count": len(uncrawlable_links),
         "uncrawlable_links": uncrawlable_links[:10],
         "schema_types": schema_types,
@@ -184,6 +282,17 @@ def audit_html_snapshots_directory(raw_dir: str | Path) -> dict[str, Any]:
         "pages_audited": len(page_reports),
         "pages_without_schema": sum(1 for r in page_reports if not r["schema_types"]),
         "pages_with_heading_skips": sum(1 for r in page_reports if r["heading_skips"]),
+        "pages_with_weak_headings": sum(1 for r in page_reports if r["generic_or_weak_headings"]),
+        "pages_with_image_context_issues": sum(
+            1
+            for r in page_reports
+            if (
+                r["images_audit"]["missing_alt"]
+                + r["images_audit"]["generic_alt"]
+                + r["images_audit"]["opaque_filename"]
+            )
+            > 0
+        ),
         "pages_with_uncrawlable_links": sum(1 for r in page_reports if r["uncrawlable_links_count"] > 0),
         "schema_types_distribution": dict(schema_type_counts),
         "top_issues": dict(issue_counts.most_common(10)),

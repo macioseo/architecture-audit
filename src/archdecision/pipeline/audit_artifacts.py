@@ -21,6 +21,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+from archdecision.domain.indexability_understanding import audit_money_pages_priority
 from archdecision.domain.models import ConceptAssignment, DetectedCluster, TaxonomyConcept
 from archdecision.domain.security import sanitize_csv_cell
 from archdecision.domain.taxonomy import audit_taxonomy_disagreements
@@ -55,6 +56,7 @@ def build_architecture_map(
     navigation_flow_audit: dict[str, Any] | None = None,
     template_ux_audit: dict[str, Any] | None = None,
     crux_audit: dict[str, Any] | None = None,
+    money_page_urls: list[str] | None = None,
 ) -> dict[str, Any]:
     beh_by_url = {b.landing_url: b for b in behavior}
     editorial_in: dict[str, int] = defaultdict(int)
@@ -124,6 +126,11 @@ def build_architecture_map(
         edges=edges,
         behavior=behavior,
     )
+    money_pages_audit = audit_money_pages_priority(
+        pages=pages,
+        edges=edges,
+        money_page_urls=money_page_urls,
+    )
 
     return {
         "snapshot_id": snapshot_id,
@@ -137,8 +144,11 @@ def build_architecture_map(
             ),
             "redirect_or_broken_inlinks_count": url_facet_audit["redirect_or_broken_inlinks_count"],
             "facet_indexable_waste_count": url_facet_audit["facet_indexable_waste_count"],
+            "money_pages_declared": money_pages_audit["money_pages_count"],
+            "money_pages_critical_gaps": money_pages_audit["critical_gaps_count"],
         },
         "question_1_strategic_findability": strategic_findability,
+        "indexability_money_pages_priority": money_pages_audit,
         "taxonomy_vs_classification_vs_clusters": taxonomy_audit,
         "url_architecture_and_facets": url_facet_audit,
         "html_semantics_and_schema": html_schema_audit or {"available": False},
@@ -213,12 +223,34 @@ def render_architecture_map_markdown(arch_map: dict[str, Any]) -> str:
         lines.extend(
             [
                 "",
-                "## HTML Semântico & Schema.org (JSON-LD)",
+                "## Indexabilidade (= Entendimento pela Máquina): HTML Semântico, Imagens & Schema.org",
                 f"- HTMLs auditados: **{html_aud['pages_audited']}** · Sem Schema.org (JSON-LD): **{html_aud['pages_without_schema']}**",
-                f"- Páginas com salto de heading (`h1->h3/h4`): **{html_aud['pages_with_heading_skips']}** · Com links não rastreáveis (`#`/JS): **{html_aud['pages_with_uncrawlable_links']}**",
+                f"- Saltos de heading (`h1->h3/h4`): **{html_aud['pages_with_heading_skips']}** · Headings genéricos (não detalham pai): **{html_aud.get('pages_with_weak_headings', 0)}**",
+                f"- Páginas com lacuna de contexto em imagens (ALT/filename): **{html_aud.get('pages_with_image_context_issues', 0)}** · Links não rastreáveis (`#`/JS): **{html_aud['pages_with_uncrawlable_links']}**",
                 f"- Tipos Schema.org encontrados: `{json.dumps(html_aud.get('schema_types_distribution', {}), ensure_ascii=False)}`",
             ]
         )
+
+    mp_aud = arch_map.get("indexability_money_pages_priority", {})
+    if mp_aud and mp_aud.get("items"):
+        lines.extend(
+            [
+                "",
+                "## URLs de Valor / Money Pages (Peso Arquitetural >= Home — ADR-0005)",
+                f"- Declaradas explicitamente na auditoria: **{mp_aud['explicit_money_pages_declared']}** · Total avaliado: **{mp_aud['money_pages_count']}** · Lacunas críticas: **{mp_aud['critical_gaps_count']}**",
+                f"- Referência Home/topo: **{mp_aud['home_benchmark_total_inlinks']}** inlinks totais (média secundárias: **{mp_aud['avg_secondary_total_inlinks']}**)",
+                "",
+                "| URL de Valor | Profundidade | Links Editoriais | Links Totais | Veredicto |",
+                "| :--- | :---: | :---: | :---: | :--- |",
+            ]
+        )
+        for it in mp_aud["items"]:
+            if not it.get("found_in_crawl", True):
+                lines.append(f"| `{it['url']}` | — | 0 | 0 | `critical_missing_from_crawl` |")
+            else:
+                lines.append(
+                    f"| `{it['url']}` | {it['click_depth']} | {it['editorial_inlinks']} | {it['total_inlinks']} | `{it['verdict']}` |"
+                )
 
     nav_aud = arch_map.get("navigation_flow_vs_graph", {})
     if nav_aud.get("available"):

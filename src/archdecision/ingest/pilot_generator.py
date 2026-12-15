@@ -39,6 +39,14 @@ def _build_html(
     for heading, para_html in sections:
         body_blocks.append(f"<section><h2>{heading}</h2><p>{para_html}</p></section>")
     author_block = f'<p class="byline">Autor: {author_name}</p>' if author_name else ""
+    img_block = ""
+    if status == 200:
+        if "glossario" in title.lower():
+            # Exemplo proposital de imagem com filename opaco e ALT genérico para auditoria pegar
+            img_block = '<img src="/assets/IMG_2026001.jpg" alt="imagem">'
+        else:
+            slug_img = title.lower().split(":")[0].replace(" ", "-")[:40]
+            img_block = f'<img src="/assets/{slug_img}.webp" alt="{h1}">'
     jsonld_tag = ""
     if status == 200 and author_name:
         payload = {
@@ -57,7 +65,7 @@ def _build_html(
         f"<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">"
         f"<title>{title}</title>{jsonld_tag}</head><body>"
         f"<header><nav>{nav_html}</nav></header>"
-        f"<main><article><h1>{h1}</h1>{author_block}{''.join(body_blocks)}</article></main>"
+        f"<main><article><h1>{h1}</h1>{author_block}{img_block}{''.join(body_blocks)}</article></main>"
         f"{footer_html}</body></html>"
     )
 

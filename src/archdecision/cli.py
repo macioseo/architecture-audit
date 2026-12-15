@@ -145,6 +145,12 @@ def run_seed_pilot(
     labels_saved = ledger.upsert_labels(gen_info["labels"])
 
     sf_baseline = store.load_sf_baseline(snapshot_id)
+    pilot_money_pages = [
+        f"https://{BASE_DOMAIN}/servicos/migracao-seo-wordpress",
+        f"https://{BASE_DOMAIN}/servicos/auditoria-seo-tecnica",
+        f"https://{BASE_DOMAIN}/servicos/arquitetura-seo-conteudo",
+        f"https://{BASE_DOMAIN}/quanto-custa-auditoria-seo",
+    ]
     engine = DecisionEngine(
         snapshot_id=snapshot_id,
         site_domain=BASE_DOMAIN,
@@ -154,6 +160,7 @@ def run_seed_pilot(
         behavior=behavior,
         retriever=retriever,
         sf_baseline=sf_baseline,
+        money_page_urls=pilot_money_pages,
     )
     queue = engine.generate_queue(modes=("seo", "ux"))
     interventions_saved = ledger.upsert_interventions(queue)
@@ -205,6 +212,7 @@ def run_seed_pilot(
         navigation_flow_audit=nav_flow_audit,
         template_ux_audit=template_ux_audit,
         crux_audit=crux_audit,
+        money_page_urls=pilot_money_pages,
     )
     artifact_paths = export_audit_artifacts(
         output_dir=store.snapshot_dir(snapshot_id) / "artifacts",
@@ -378,6 +386,11 @@ def main(argv: list[str] | None = None) -> None:
     p_ing.add_argument("--period-end", default="2026-11-30")
     p_ing.add_argument("--embedding", default="tfidf_svd")
     p_ing.add_argument("--reranker", default="feature_next_step")
+    p_ing.add_argument(
+        "--money-pages",
+        default="",
+        help="Lista de URLs de valor/dinheiro separadas por vírgula (tratadas com peso >= Home — ADR-0005)",
+    )
 
     p_exp = sub.add_parser("export-llm-pack", help="Exporta evidências em JSONL para Gemini no Antigravity")
     p_exp.add_argument("--output", default="data/processed/llm_pack.jsonl")
@@ -435,8 +448,17 @@ def main(argv: list[str] | None = None) -> None:
         retriever = HybridNextStepRetriever(pages, sections, emb, rr)
         ledger = GovernanceLedger(db_path)
         ledger.register_snapshot(args.snapshot, args.domain, "screaming_frog", "v1.0", emb.model_id, rr.model_id)
+        money_pages = [u.strip() for u in (args.money_pages or "").split(",") if u.strip()]
         engine = DecisionEngine(
-            args.snapshot, args.domain, pages, sections, edges, behavior, retriever, store.load_sf_baseline(args.snapshot)
+            args.snapshot,
+            args.domain,
+            pages,
+            sections,
+            edges,
+            behavior,
+            retriever,
+            store.load_sf_baseline(args.snapshot),
+            money_page_urls=money_pages,
         )
         queue = engine.generate_queue()
         saved = ledger.upsert_interventions(queue)

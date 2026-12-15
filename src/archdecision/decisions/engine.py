@@ -92,6 +92,7 @@ def _compute_business_priority(
     target_page: PageRecord,
     target_beh: BehavioralRecord | None,
     intervention_type: str,
+    is_money_page: bool = False,
 ) -> tuple[float, PriorityTier]:
     """Calcula prioridade de negócio separada da qualidade editorial (com Hard Gate)."""
     if editorial_score < min_editorial_floor:
@@ -103,10 +104,19 @@ def _compute_business_priority(
     lead_val_factor = min(1.0, target_page.lead_value_brl / 7500.0)
     conv_factor = min(1.0, (target_beh.ga4_key_events if target_beh else 0) / 60.0)
     fix_urgency = 0.20 if intervention_type == "fix_wrong_target_link" else 0.0
+    money_page_boost = 0.18 if is_money_page else 0.0
 
     prio = min(
         1.0,
-        round(0.40 * traffic_factor + 0.30 * lead_val_factor + 0.20 * conv_factor + fix_urgency + 0.10, 4),
+        round(
+            0.35 * traffic_factor
+            + 0.27 * lead_val_factor
+            + 0.18 * conv_factor
+            + fix_urgency
+            + money_page_boost
+            + 0.10,
+            4,
+        ),
     )
     if prio >= 0.65:
         tier: PriorityTier = "P1"
@@ -158,6 +168,7 @@ class DecisionEngine:
         behavior: list[BehavioralRecord],
         retriever: HybridNextStepRetriever,
         sf_baseline: dict[tuple[str, str], float] | None = None,
+        money_page_urls: list[str] | None = None,
         min_editorial_quality: float = 0.48,
         max_per_section: int = 1,
         max_per_page: int = 5,
@@ -171,6 +182,7 @@ class DecisionEngine:
         self.behavior_by_url = {b.landing_url: b for b in behavior}
         self.retriever = retriever
         self.sf_baseline = sf_baseline or {}
+        self.money_pages_set = {u.strip().rstrip("/").lower() for u in (money_page_urls or []) if u.strip()}
         self.min_editorial_quality = min_editorial_quality
         self.max_per_section = max_per_section
         self.max_per_page = max_per_page
@@ -214,6 +226,7 @@ class DecisionEngine:
 
         editorial_score = cand.final_score
         editorial_grade = _editorial_grade(editorial_score)
+        is_money_target = target_page.url.strip().rstrip("/").lower() in self.money_pages_set
         prio_score, prio_tier = _compute_business_priority(
             editorial_score=editorial_score,
             min_editorial_floor=self.min_editorial_quality,
@@ -221,6 +234,7 @@ class DecisionEngine:
             target_page=target_page,
             target_beh=tgt_beh,
             intervention_type=intervention_type,
+            is_money_page=is_money_target,
         )
 
         edge_editorial = (source_page.url, target_page.url) in self.editorial_edges_set
