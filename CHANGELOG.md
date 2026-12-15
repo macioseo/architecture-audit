@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.9.0] — 2026-12-15 (Etapa I — Snapshots HTML Locais & Substituição de Embeddings via API do Screaming Frog)
+
+### Adicionado
+- **Automação de Snapshots HTML (`ingest/html_snapshots.py` + CLI `build-html-manifest` e `fetch-htmls`):**
+  - `build-html-manifest`: lê os arquivos `.html` salvos em `raw\html_snapshots\` (por exemplo via *Store HTML* + *Bulk Export → Web → All Page Source* do Screaming Frog) e gera automaticamente `raw\html_manifest.json` mapeando URLs via `<link rel="canonical">`, `og:url` ou fallback por slug contra `internal_html.csv`.
+  - `fetch-htmls`: fallback seguro para baixar apenas URLs prioritárias (`Home`, top GSC, top GA4 e *Money Pages*) quando *Store HTML* não foi ativado, com proteção anti-SSRF (`validate_safe_public_url`) e teto de 5 MB por arquivo.
+- **Documentação & Manuais (`v1.4.0`):** contextualização da desativação da API gratuita do Gemini no Screaming Frog (evitando erros `429` e ruído de menu/rodapé) e uso de embeddings híbridos locais + snapshots HTML no `MANUAL_EXECUCAO_JUNIOR.md`/`.html`, `README.md` e `STAGES.md`.
+- **Testes:** `tests/test_v09_html_snapshots.py`.
+
 ## [0.8.1] — 2026-12-15 (Etapa H.1 — Isolamento por Pasta de Cliente)
 
 ### Adicionado
