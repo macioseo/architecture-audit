@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes deste projeto são documentadas aqui seguindo [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [0.5.1] — 2026-12-15 (Etapa E.1)
+
+### Adicionado
+- **Fluxo de Navegação sem depender de BigQuery (`ingest/navigation_flows.py` + `docs/GA4_AND_BIGQUERY_PLAYBOOK.md`):**
+  - Aceita export padrão do GA4 (`Page referrer` → `Page path`), GTM (`internal_link_click`) ou SQL do BigQuery no mesmo contrato `NavigationTransitionRecord`.
+  - Cruza automaticamente o grafo oferecido (Screaming Frog) × fluxo observado (`offered_but_unclicked`, `clicked_but_dead_end`, `nav_only_high_demand`, `healthy_transition`) dentro de `architecture_map.json/.md`.
+- **Testes:** `tests/test_v051_navigation_flows.py` (**28 passed** no total).
+
 ## [0.5.0] — 2026-12-15 (Etapa E)
 
 ### Adicionado
