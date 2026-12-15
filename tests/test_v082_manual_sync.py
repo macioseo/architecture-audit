@@ -47,6 +47,8 @@ def test_junior_manual_md_and_html_stay_synchronized():
         assert fname in md_text, f"{fname} ausente no MANUAL_EXECUCAO_JUNIOR.md"
         assert fname in html_text, f"{fname} ausente no MANUAL_EXECUCAO_JUNIOR.html"
 
-    # 3. Mesmo caminho padrão de alocação de clientes
+    # 3. Mesmo caminho padrão de alocação de clientes (subpasta Arquitetura)
     assert "Neil Patel\\Clientes" in md_text
     assert "Neil Patel\\Clientes" in html_text
+    assert "\\Arquitetura\\" in md_text
+    assert "\\Arquitetura\\" in html_text
