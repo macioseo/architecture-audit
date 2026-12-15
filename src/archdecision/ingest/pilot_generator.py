@@ -806,6 +806,40 @@ def generate_pilot_dataset(raw_dir: str | Path) -> dict[str, Any]:
         },
     ]
     pd.DataFrame(ga4_transitions).to_csv(rdir / "navigation_transitions.csv", index=False, encoding="utf-8-sig")
+
+    # Amostras de Render Diff (JS vs HTML) + Ergonomia Fitts/ARIA por template + CrUX de campo
+    ux_samples = [
+        {
+            "template": "editorial_guide",
+            "url": f"{BASE_URL}/guias/auditoria-seo-tecnica-completa",
+            "raw_html": "<html><body><main><h1>Guia</h1><p>Conteúdo SSR completo.</p><a href='/checklists/otimizacao-core-web-vitals'>CWV</a></main></body></html>",
+            "rendered_html": "<html><body><main><h1>Guia</h1><p>Conteúdo SSR completo.</p><a href='/checklists/otimizacao-core-web-vitals'>CWV</a></main></body></html>",
+            "interactive_elements": [
+                {"tag": "a", "label": "Checklist CWV", "width": 160, "height": 44, "is_primary_cta": False},
+                {"tag": "button", "label": "Enviar", "width": 110, "height": 44, "is_primary_cta": True},
+            ],
+            "axe_violations": [],
+        },
+        {
+            "template": "commercial_service",
+            "url": f"{BASE_URL}/servicos/auditoria-seo-tecnica",
+            "raw_html": "<html><body><main><h1>Serviço</h1></main></body></html>",
+            "rendered_html": "<html><body><main><h1>Serviço</h1><p>" + ("detalhes hidratados via client JS " * 25) + "</p><a href='/orcamento-diagnostico'>Orçamento</a><a href='/cases/reducao-lcp-portal-conteudo'>Case</a><a href='/quanto-custa-auditoria-seo'>Preço</a></main></body></html>",
+            "interactive_elements": [
+                {"tag": "button", "label": "Solicitar", "width": 90, "height": 34, "is_primary_cta": True},
+                {"tag": "div", "role": "button", "label": "Abrir FAQ", "width": 200, "height": 40},
+            ],
+            "axe_violations": [{"id": "color-contrast", "impact": "serious"}],
+        },
+    ]
+    (rdir / "template_ux_samples.json").write_text(json.dumps(ux_samples, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    crux_rows = [
+        {"url": f"{BASE_URL}/guias/auditoria-seo-tecnica-completa", "form_factor": "PHONE", "lcp_p75_ms": 2150, "inp_p75_ms": 145, "cls_p75": 0.04},
+        {"url": f"{BASE_URL}/servicos/auditoria-seo-tecnica", "form_factor": "PHONE", "lcp_p75_ms": 3400, "inp_p75_ms": 240, "cls_p75": 0.14},
+        {"url": f"{BASE_URL}/guias/migracao-wordpress-sem-perder-trafego", "form_factor": "PHONE", "lcp_p75_ms": 4300, "inp_p75_ms": 190, "cls_p75": 0.08},
+    ]
+    pd.DataFrame(crux_rows).to_csv(rdir / "crux_metrics.csv", index=False, encoding="utf-8-sig")
     pd.DataFrame(
         sf_baseline_rows,
         columns=["Address", "Closest Semantically Similar Address", "Semantic Similarity Score"],

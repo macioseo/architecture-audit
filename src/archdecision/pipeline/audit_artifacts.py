@@ -53,6 +53,8 @@ def build_architecture_map(
     detected_clusters: list[DetectedCluster],
     html_schema_audit: dict[str, Any] | None = None,
     navigation_flow_audit: dict[str, Any] | None = None,
+    template_ux_audit: dict[str, Any] | None = None,
+    crux_audit: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     beh_by_url = {b.landing_url: b for b in behavior}
     editorial_in: dict[str, int] = defaultdict(int)
@@ -141,6 +143,8 @@ def build_architecture_map(
         "url_architecture_and_facets": url_facet_audit,
         "html_semantics_and_schema": html_schema_audit or {"available": False},
         "navigation_flow_vs_graph": navigation_flow_audit or {"available": False},
+        "template_render_and_ux": template_ux_audit or {"available": False},
+        "crux_core_web_vitals": crux_audit or {"available": False},
         "three_maps": three_maps,
     }
 
@@ -225,6 +229,27 @@ def render_architecture_map_markdown(arch_map: dict[str, Any]) -> str:
                 f"- Fonte: `{nav_aud.get('evidence_source')}` · Transições únicas: **{nav_aud.get('transitions_count', 0)}**",
                 f"- Diagnóstico: `{json.dumps(nav_aud.get('summary_counts', {}), ensure_ascii=False)}`",
                 f"- Nota metodológica: {nav_aud.get('limitation_note', '')}",
+            ]
+        )
+
+    ux_aud = arch_map.get("template_render_and_ux", {})
+    if ux_aud.get("available"):
+        lines.extend(
+            [
+                "",
+                "## Dependência de JavaScript, ARIA & Ergonomia (Amostragem por Template)",
+                f"- Templates auditados: **{ux_aud.get('templates_audited', 0)}** · Alto risco JS: **{ux_aud.get('high_js_dependency_count', 0)}**",
+                f"- Alvos táteis abaixo do padrão (WCAG 24px / Fitts 44px): **{ux_aud.get('total_fitts_or_wcag_target_issues', 0)}** · Violações axe/ARIA: **{ux_aud.get('total_axe_violations', 0)}**",
+            ]
+        )
+
+    crux_aud = arch_map.get("crux_core_web_vitals", {})
+    if crux_aud.get("available"):
+        lines.extend(
+            [
+                "",
+                "## Core Web Vitals Reais (CrUX 28 dias)",
+                f"- URLs com CrUX: **{crux_aud.get('urls_with_crux', 0)}** · Status `poor`: **{crux_aud.get('poor_cwv_count', 0)}** · `needs_improvement`: **{crux_aud.get('needs_improvement_count', 0)}**",
             ]
         )
 

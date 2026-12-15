@@ -20,6 +20,8 @@ import json
 from pathlib import Path
 
 from archdecision.adapters.bigquery_export import export_bigquery_ndjson
+from archdecision.adapters.browser_ux_audit import audit_template_samples_from_dir, sample_url_with_playwright
+from archdecision.adapters.crux_client import load_crux_csv
 from archdecision.adapters.html_semantics_schema import audit_html_snapshots_directory
 from archdecision.decisions.antigravity_bridge import export_evidence_pack, import_llm_annotations
 from archdecision.decisions.engine import DecisionEngine
@@ -186,6 +188,8 @@ def run_seed_pilot(
     html_schema_audit = audit_html_snapshots_directory(raw_dir)
     transitions = ingest_navigation_transitions(raw_dir / "navigation_transitions.csv", BASE_DOMAIN)
     nav_flow_audit = cross_check_offered_vs_observed_paths(pages, edges, transitions, BASE_DOMAIN)
+    template_ux_audit = audit_template_samples_from_dir(raw_dir)
+    crux_audit = load_crux_csv(raw_dir / "crux_metrics.csv")
     arch_map = build_architecture_map(
         snapshot_id=snapshot_id,
         site_domain=BASE_DOMAIN,
@@ -199,6 +203,8 @@ def run_seed_pilot(
         detected_clusters=detected_clusters,
         html_schema_audit=html_schema_audit,
         navigation_flow_audit=nav_flow_audit,
+        template_ux_audit=template_ux_audit,
+        crux_audit=crux_audit,
     )
     artifact_paths = export_audit_artifacts(
         output_dir=store.snapshot_dir(snapshot_id) / "artifacts",
@@ -395,6 +401,9 @@ def main(argv: list[str] | None = None) -> None:
     p_bq.add_argument("--snapshot", default="pilot_v2")
     p_bq.add_argument("--output-dir", default=None)
 
+    p_ux = sub.add_parser("audit-template-live", help="Audita Render JS + Fitts + ARIA em URL pública via Playwright")
+    p_ux.add_argument("--url", required=True)
+
     p_srv = sub.add_parser("serve", help="Inicia servidor Web UI (FastAPI/Starlette)")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8088)
@@ -487,6 +496,9 @@ def main(argv: list[str] | None = None) -> None:
         out_dir = Path(args.output_dir) if args.output_dir else (store.snapshot_dir(args.snapshot) / "bigquery_ndjson")
         files = export_bigquery_ndjson(out_dir, args.snapshot, pages, edges, behavior, ints)
         print(json.dumps({"snapshot_id": args.snapshot, "files": files}, indent=2, ensure_ascii=False))
+    elif args.command == "audit-template-live":
+        res = sample_url_with_playwright(args.url)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
     elif args.command == "serve":
         import uvicorn
         from archdecision.web.api import create_app
