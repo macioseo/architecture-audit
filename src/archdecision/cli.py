@@ -102,15 +102,18 @@ def init_audit_workspace(workspace_dir: Path, domain: str = "") -> dict[str, str
     raw_dir = workspace_dir / "raw"
     html_dir = raw_dir / "html_snapshots"
     proc_dir = workspace_dir / "processed"
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    html_dir.mkdir(parents=True, exist_ok=True)
-    proc_dir.mkdir(parents=True, exist_ok=True)
+    artifacts_dir = proc_dir / "artifacts"
+    deliverables_dir = proc_dir / "deliverables"
+    for d in (raw_dir, html_dir, proc_dir, artifacts_dir, deliverables_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    target_domain = domain or "exemplo.com.br"
 
     biz_tpl = raw_dir / "business_metadata_template.csv"
     if not biz_tpl.exists():
         biz_tpl.write_text(
             "url,offer_name,segment,lead_value_brl,proof_inventory_count,author_name,author_credential,last_reviewed_at\n"
-            f"https://{domain or 'exemplo.com.br'}/servico-principal,Servico Principal,b2b,5000,3,Autor Especialista,Especialista SEO,2026-12-01\n",
+            f"https://{target_domain}/servico-principal,Servico Principal,b2b,5000,3,Autor Especialista,Especialista SEO,2026-12-01\n",
             encoding="utf-8-sig",
         )
 
@@ -118,10 +121,41 @@ def init_audit_workspace(workspace_dir: Path, domain: str = "") -> dict[str, str
     if not manifest_tpl.exists():
         manifest_tpl.write_text(
             json.dumps(
-                {f"https://{domain or 'exemplo.com.br'}/": "html_snapshots/home.html"},
+                {f"https://{target_domain}/": "html_snapshots/home.html"},
                 indent=2,
                 ensure_ascii=False,
             ),
+            encoding="utf-8",
+        )
+
+    manifest_file = raw_dir / "html_manifest.json"
+    if not manifest_file.exists():
+        manifest_file.write_text("{}\n", encoding="utf-8")
+
+    money_pages_file = raw_dir / "money_pages.txt"
+    if not money_pages_file.exists():
+        money_pages_file.write_text(
+            f"# Liste 1 URL de valor (Money Page) por linha para {target_domain}\n"
+            f"https://{target_domain}/\n",
+            encoding="utf-8",
+        )
+
+    intake_readme = workspace_dir / "README_ENTRADA.md"
+    if not intake_readme.exists():
+        intake_readme.write_text(
+            f"# Pasta de Auditoria — {workspace_dir.parent.parent.name} ({workspace_dir.name})\n\n"
+            f"- **Domínio:** `{target_domain}`\n"
+            "- **Onde colocar os arquivos seminais:** dentro de `raw\\`\n"
+            "  1. `internal_html.csv` (obrigatório — Screaming Frog Internal → HTML)\n"
+            "  2. `all_inlinks.csv` (obrigatório — Screaming Frog Bulk Export → Links → All Inlinks)\n"
+            "  3. `semantically_similar.csv` (opcional — baseline SF)\n"
+            "  4. `gsc_pages.csv` (recomendado — Top 100 GSC ∪ Top 100 GA4 ∪ Money Pages)\n"
+            "  5. `ga4_landing_pages.csv` (recomendado — mesma janela de datas)\n"
+            "  6. `navigation_transitions.csv` (recomendado — GA4 Forma Livre ou BigQuery)\n"
+            "  7. `business_metadata.csv` (opcional — copie e preencha `business_metadata_template.csv`)\n"
+            "  8. `crux_metrics.csv` (opcional — CrUX 28d)\n"
+            "  9. `html_snapshots\\*.html` + `html_manifest.json` (recomendado — rode `build-html-manifest` ou `fetch-htmls`)\n"
+            "- **Money Pages:** liste em `raw\\money_pages.txt`.\n",
             encoding="utf-8",
         )
 
@@ -130,8 +164,13 @@ def init_audit_workspace(workspace_dir: Path, domain: str = "") -> dict[str, str
         "raw_dir": str(raw_dir),
         "html_snapshots_dir": str(html_dir),
         "processed_dir": str(proc_dir),
+        "artifacts_dir": str(artifacts_dir),
+        "deliverables_dir": str(deliverables_dir),
         "business_metadata_template": str(biz_tpl),
         "html_manifest_template": str(manifest_tpl),
+        "html_manifest": str(manifest_file),
+        "money_pages_file": str(money_pages_file),
+        "intake_readme": str(intake_readme),
     }
 
 
