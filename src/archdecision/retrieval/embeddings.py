@@ -77,18 +77,34 @@ class TfidfSvdEmbeddingProvider(EmbeddingProvider):
 
 
 class SentenceTransformerEmbeddingProvider(EmbeddingProvider):
-    """Wrapper sobre huggingface/sentence-transformers para BGE-M3, Qwen3-Embedding-0.6B etc."""
+    """Wrapper sobre huggingface/sentence-transformers para BGE-M3, Qwen3-Embedding-0.6B etc.
 
-    def __init__(self, model_id: str = "BAAI/bge-m3", device: str | None = None) -> None:
+    Segurança (docs/SECURITY_REVIEW.md): força trust_remote_code=False e exige safetensors
+    para evitar desserialização pickle (.bin) de origem não verificada.
+    """
+
+    def __init__(
+        self,
+        model_id: str = "BAAI/bge-m3",
+        device: str | None = None,
+        revision: str | None = None,
+    ) -> None:
         self.model_id = model_id
         self.device = device
+        self.revision = revision
         self._model = None
 
     def _ensure_loaded(self) -> None:
         if self._model is None:
             from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(self.model_id, device=self.device)
+            self._model = SentenceTransformer(
+                self.model_id,
+                device=self.device,
+                revision=self.revision,
+                trust_remote_code=False,
+                model_kwargs={"use_safetensors": True},
+            )
 
     def fit(self, corpus: Sequence[str]) -> None:
         return None

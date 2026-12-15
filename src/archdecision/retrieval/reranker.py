@@ -200,10 +200,14 @@ class FeatureNextStepReranker(NextStepReranker):
 
 
 class CrossEncoderNextStepReranker(NextStepReranker):
-    """Reranker neural via sentence-transformers CrossEncoder (ex.: Qwen3-Reranker / BGE-Reranker)."""
+    """Reranker neural via sentence-transformers CrossEncoder (ex.: Qwen3-Reranker / BGE-Reranker).
 
-    def __init__(self, model_id: str = "BAAI/bge-reranker-v2-m3") -> None:
+    Segurança (docs/SECURITY_REVIEW.md): trust_remote_code=False e use_safetensors=True.
+    """
+
+    def __init__(self, model_id: str = "BAAI/bge-reranker-v2-m3", revision: str | None = None) -> None:
         self.model_id = model_id
+        self.revision = revision
         self._ce = None
         self._feature_guard = FeatureNextStepReranker()
 
@@ -211,7 +215,12 @@ class CrossEncoderNextStepReranker(NextStepReranker):
         if self._ce is None:
             from sentence_transformers import CrossEncoder
 
-            self._ce = CrossEncoder(self.model_id)
+            self._ce = CrossEncoder(
+                self.model_id,
+                revision=self.revision,
+                trust_remote_code=False,
+                automodel_args={"use_safetensors": True},
+            )
 
     def score_pair(
         self,
