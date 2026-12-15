@@ -1,4 +1,5 @@
 from .identity import reconcile_document_id
+from .indexability_understanding import audit_money_pages_priority
 from .models import (
     ConceptAssignment,
     DetectedCluster,
@@ -16,6 +17,7 @@ __all__ = [
     "DocumentRecord",
     "PresentationRole",
     "TaxonomyConcept",
+    "audit_money_pages_priority",
     "audit_taxonomy_disagreements",
     "audit_url_architecture_and_facets",
     "reconcile_document_id",
