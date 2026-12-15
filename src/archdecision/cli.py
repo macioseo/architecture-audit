@@ -42,6 +42,7 @@ from archdecision.ingest.jobs_portal_pilot import (
 from archdecision.ingest.pilot_generator import BASE_DOMAIN, build_pilot_taxonomy, generate_pilot_dataset
 from archdecision.ingest.screaming_frog import ingest_screaming_frog_export
 from archdecision.pipeline.audit_artifacts import build_architecture_map, export_audit_artifacts
+from archdecision.pipeline.deliverables import export_deliverables_bundle
 from archdecision.retrieval.embeddings import create_embedding_provider
 from archdecision.retrieval.hybrid import HybridNextStepRetriever
 from archdecision.retrieval.reranker import create_reranker
@@ -219,6 +220,11 @@ def run_seed_pilot(
         arch_map=arch_map,
         interventions=queue,
     )
+    deliverable_paths = export_deliverables_bundle(
+        output_dir=store.snapshot_dir(snapshot_id) / "deliverables",
+        arch_map=arch_map,
+        interventions=queue,
+    )
 
     split_proposal = propose_non_leaking_split(
         pages=pages,
@@ -249,6 +255,7 @@ def run_seed_pilot(
         "benchmark_delta_vs_screaming_frog": bench["delta_vs_screaming_frog"],
         "experiment_clean": split_audit["is_clean_for_launch"],
         "audit_artifacts": artifact_paths,
+        "deliverables": deliverable_paths,
     }
 
 
@@ -350,6 +357,11 @@ def run_jobs_pilot(
         arch_map=arch_map,
         interventions=queue,
     )
+    deliverable_paths = export_deliverables_bundle(
+        output_dir=store.snapshot_dir(snapshot_id) / "deliverables",
+        arch_map=arch_map,
+        interventions=queue,
+    )
     return {
         "snapshot_id": snapshot_id,
         "site_domain": JOBS_DOMAIN,
@@ -416,6 +428,9 @@ def main(argv: list[str] | None = None) -> None:
 
     p_ux = sub.add_parser("audit-template-live", help="Audita Render JS + Fitts + ARIA em URL pública via Playwright")
     p_ux.add_argument("--url", required=True)
+
+    p_del = sub.add_parser("export-deliverables", help="Gera pacote executivo (Google Docs MD, DOCX, Guia, Jira, PPTX)")
+    p_del.add_argument("--snapshot", default="pilot_v2")
 
     p_srv = sub.add_parser("serve", help="Inicia servidor Web UI (FastAPI/Starlette)")
     p_srv.add_argument("--host", default="127.0.0.1")
@@ -521,6 +536,18 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "audit-template-live":
         res = sample_url_with_playwright(args.url)
         print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif args.command == "export-deliverables":
+        store = AnalyticalStore(proc_root)
+        ledger = GovernanceLedger(db_path)
+        arch_path = store.snapshot_dir(args.snapshot) / "artifacts" / "architecture_map.json"
+        if not arch_path.exists():
+            raise SystemExit(f"architecture_map.json não encontrado para '{args.snapshot}'.")
+        arch_map = json.loads(arch_path.read_text(encoding="utf-8"))
+        from archdecision.schemas import InterventionRecord
+
+        ints = [InterventionRecord(**r) for r in ledger.list_interventions(snapshot_id=args.snapshot, limit=500)]
+        out = export_deliverables_bundle(store.snapshot_dir(args.snapshot) / "deliverables", arch_map, ints)
+        print(json.dumps(out, indent=2, ensure_ascii=False))
     elif args.command == "serve":
         import uvicorn
         from archdecision.web.api import create_app
