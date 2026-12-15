@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ArchDecision — Motor de Decisões sobre Arquitetura Web</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <h1 class="app-title">ArchDecision</h1>
+        <p class="app-subtitle">Motor de decisões verificáveis sobre arquitetura web — fila editorial, rotulagem pt-BR e governança</p>
+      </div>
+      <div class="header-actions">
+        <span id="snapshotBadge" class="status-pill status-neutral">Carregando snapshot...</span>
+        <button type="button" id="btnExportLlm" class="btn btn-secondary">Exportar lote Gemini (Antigravity)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <section class="summary-strip" aria-label="Indicadores principais">
+      <article class="kpi-card">
+        <span class="kpi-label">Intervenções na fila</span>
+        <strong class="kpi-value" id="kpiTotal">—</strong>
+        <span class="kpi-meta" id="kpiBreakdown">Aguardando dados</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Aceitação editorial</span>
+        <strong class="kpi-value" id="kpiAccept">—</strong>
+        <span class="kpi-meta">Calculada sobre itens revisados</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Ganho nDCG@10 vs Screaming Frog</span>
+        <strong class="kpi-value" id="kpiDeltaNdcg">—</strong>
+        <span class="kpi-meta" id="kpiDeltaLeak">Amostra de teste pt-BR</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Amostra rotulada pt-BR</span>
+        <strong class="kpi-value" id="kpiLabels">—</strong>
+        <span class="kpi-meta">Pares trecho → destino avaliados</span>
+      </article>
+    </section>
+
+    <div class="tabs-shell">
+      <div class="tablist" role="tablist" focusgroup="tablist nomemory" aria-label="Áreas de operação do piloto">
+        <button type="button" role="tab" id="tab-queue" aria-selected="true" focusgroupstart>Fila de intervenções</button>
+        <button type="button" role="tab" id="tab-labeling" aria-selected="false">Rotulagem pt-BR</button>
+        <button type="button" role="tab" id="tab-benchmark" aria-selected="false">Benchmark e ablação</button>
+        <button type="button" role="tab" id="tab-governance" aria-selected="false">Governança, 3 mapas e experimento</button>
+      </div>
+
+      <!-- Painel 1: Fila Revisável -->
+      <div role="tabpanel" id="panel-queue" aria-labelledby="tab-queue" tabindex="0">
+        <div class="panel-body">
+          <div class="toolbar" role="region" aria-label="Filtros da fila">
+            <label class="field-group">
+              <span>Status</span>
+              <select id="filterStatus">
+                <option value="all">Todos os status</option>
+                <option value="proposed" selected>Propostos</option>
+                <option value="approved">Aprovados</option>
+                <option value="rejected">Rejeitados</option>
+                <option value="published">Publicados</option>
+                <option value="verified">Verificados no HTML</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span>Tipo de intervenção</span>
+              <select id="filterType">
+                <option value="all">Todos os tipos</option>
+                <option value="add_contextual_link">Novo link contextual</option>
+                <option value="fix_wrong_target_link">Corrigir destino errado</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span>Finalidade</span>
+              <select id="filterMode">
+                <option value="all">SEO + UX</option>
+                <option value="seo">Modo SEO</option>
+                <option value="ux">Modo UX (permite noindex útil)</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span>Relação</span>
+              <select id="filterRelation">
+                <option value="all">Todas as relações</option>
+                <option value="explica">Explica</option>
+                <option value="compara">Compara</option>
+                <option value="comprova">Comprova</option>
+                <option value="resolve_objecao">Resolve objeção</option>
+                <option value="leva_a_oferta">Leva à oferta</option>
+                <option value="leva_ao_suporte">Leva ao suporte</option>
+              </select>
+            </label>
+            <div class="shortcut-hint" aria-label="Atalhos de teclado">
+              Teclado: <kbd>J</kbd>/<kbd>K</kbd> navegar · <kbd>A</kbd> aprovar · <kbd>R</kbd> rejeitar · <kbd>Esc</kbd> fechar
+            </div>
+          </div>
+
+          <div id="queueList" class="card-stack" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Painel 2: Estúdio de Rotulagem pt-BR -->
+      <div role="tabpanel" id="panel-labeling" aria-labelledby="tab-labeling" hidden="until-found">
+        <div class="panel-body">
+          <div class="toolbar">
+            <label class="field-group">
+              <span>Partição (split por cluster)</span>
+              <select id="labelSplitFilter">
+                <option value="all">Todas as partições</option>
+                <option value="test" selected>Teste (avaliação)</option>
+                <option value="train">Treino (calibração)</option>
+              </select>
+            </label>
+            <button type="button" id="btnOpenNewLabel" class="btn btn-primary">Registrar novo par rotulado</button>
+          </div>
+          <p class="helper-text">
+            Use notas de 0 a 3 para treinar e auditar o motor: <strong>0</strong> = irrelevante ou inelegível, <strong>1</strong> = marginal, <strong>2</strong> = bom complemento, <strong>3</strong> = excelente próximo passo (ou <code>__NONE__</code> para trecho autossuficiente).
+          </p>
+          <div tabindex="0" role="region" aria-labelledby="labels-table-caption" class="table-wrapper">
+            <table id="labelsTable">
+              <caption id="labels-table-caption">Amostra rotulada em pt-BR (pares trecho → destino)</caption>
+              <thead>
+                <tr>
+                  <th>Origem e seção</th>
+                  <th>Destino avaliado</th>
+                  <th>Nota</th>
+                  <th>Relação esperada</th>
+                  <th>Tipo de negativo</th>
+                  <th>Modo / Split</th>
+                </tr>
+              </thead>
+              <tbody id="labelsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Painel 3: Benchmark e Ablação -->
+      <div role="tabpanel" id="panel-benchmark" aria-labelledby="tab-benchmark" hidden="until-found">
+        <div class="panel-body">
+          <div class="toolbar">
+            <button type="button" id="btnRunBenchmark" class="btn btn-primary">Reexecutar ablação offline (split teste)</button>
+            <span id="benchMeta" class="helper-text"></span>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="bench-table-caption" class="table-wrapper">
+            <table id="benchTable">
+              <caption id="bench-table-caption">Comparação controlada: Screaming Frog baseline vs cada etapa do motor</caption>
+              <thead>
+                <tr>
+                  <th>Estratégia</th>
+                  <th>Precision@1</th>
+                  <th>Precision@5</th>
+                  <th>nDCG@10</th>
+                  <th>Abstenção correta</th>
+                  <th>Vazamento inelegível</th>
+                  <th>Latência / seção</th>
+                </tr>
+              </thead>
+              <tbody id="benchTableBody"></tbody>
+            </table>
+          </div>
+          <div id="fpTemplateBox" class="sub-grid"></div>
+        </div>
+      </div>
+
+      <!-- Painel 4: Governança, 3 Mapas e Experimento -->
+      <div role="tabpanel" id="panel-governance" aria-labelledby="tab-governance" hidden="until-found">
+        <div class="panel-body">
+          <div class="sub-grid" id="governancePanels"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toastBanner" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Diálogo nativo com light-dismiss (closedby="any" + fallback JS para Safari) -->
+  <dialog id="rejectDialog" closedby="any" aria-labelledby="rejectDialogTitle">
+    <form id="rejectForm" class="dialog-box">
+      <div class="dialog-header">
+        <h2 id="rejectDialogTitle">Rejeitar recomendação e registrar aprendizado</h2>
+        <button type="button" id="btnCloseReject" class="btn btn-secondary btn-compact" aria-label="Fechar diálogo">Fechar</button>
+      </div>
+      <p class="helper-text">
+        Registrar por que a sugestão falhou mostra onde o motor ainda confunde semelhança temática com utilidade editorial.
+      </p>
+      <input type="hidden" id="rejectInterventionId">
+      <label class="field-group full-width">
+        <span>Motivo principal da rejeição</span>
+        <select id="rejectReasonSelect" required>
+          <option value="thematic_neighbor_not_useful">Vizinho temático sem utilidade prática como próximo passo</option>
+          <option value="premature_commercial_pitch">Empurra oferta comercial cedo demais no trecho</option>
+          <option value="wrong_audience_or_intent">Público ou intenção incompatível com o trecho</option>
+          <option value="passage_self_contained">Trecho autossuficiente (não precisa de link)</option>
+          <option value="target_lacks_proof">Destino não comprova ou não responde de fato à dúvida</option>
+          <option value="anchor_unnatural">Âncora artificial ou excessivamente otimizada</option>
+          <option value="duplicate_link_in_page">Página já oferece esse caminho de forma satisfatória</option>
+        </select>
+      </label>
+      <label class="field-group full-width">
+        <span>Observação editorial (opcional)</span>
+        <textarea id="rejectNotes" rows="3" placeholder="Ex.: o trecho fala de risco de DNS, não de contratação..."></textarea>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" id="btnCancelReject" class="btn btn-secondary">Cancelar</button>
+        <button type="submit" class="btn btn-danger">Confirmar rejeição</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="newLabelDialog" closedby="any" aria-labelledby="newLabelDialogTitle">
+    <form id="newLabelForm" class="dialog-box">
+      <div class="dialog-header">
+        <h2 id="newLabelDialogTitle">Novo julgamento editorial (pt-BR)</h2>
+        <button type="button" id="btnCloseNewLabel" class="btn btn-secondary btn-compact" aria-label="Fechar diálogo">Fechar</button>
+      </div>
+      <label class="field-group full-width">
+        <span>URL de origem</span>
+        <input id="lblSourceUrl" type="url" required placeholder="https://consultoriaseo-piloto.com.br/guias/...">
+      </label>
+      <label class="field-group full-width">
+        <span>ID da seção (section_uid) e caminho de heading</span>
+        <div class="inline-pair">
+          <input id="lblSectionUid" type="text" required placeholder="sec_...">
+          <input id="lblHeadingPath" type="text" required placeholder="H1 > H2">
+        </div>
+      </label>
+      <label class="field-group full-width">
+        <span>Trecho editorial</span>
+        <textarea id="lblExcerpt" rows="2" required></textarea>
+      </label>
+      <label class="field-group full-width">
+        <span>URL de destino (ou __NONE__ para nenhum link)</span>
+        <input id="lblTargetUrl" type="text" required placeholder="https://... ou __NONE__">
+      </label>
+      <div class="inline-pair">
+        <label class="field-group">
+          <span>Nota (0 a 3)</span>
+          <select id="lblGrade">
+            <option value="3">3 — Excelente próximo passo</option>
+            <option value="2">2 — Bom complemento</option>
+            <option value="1">1 — Marginal</option>
+            <option value="0">0 — Irrelevante / inelegível</option>
+          </select>
+        </label>
+        <label class="field-group">
+          <span>Relação esperada</span>
+          <select id="lblRelation">
+            <option value="explica">Explica</option>
+            <option value="compara">Compara</option>
+            <option value="comprova">Comprova</option>
+            <option value="resolve_objecao">Resolve objeção</option>
+            <option value="leva_a_oferta">Leva à oferta</option>
+            <option value="leva_ao_suporte">Leva ao suporte</option>
+            <option value="nenhum_link">Nenhum link</option>
+          </select>
+        </label>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="btnCancelNewLabel" class="btn btn-secondary">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar rótulo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="app-footer">
+    <span>ArchDecision v0.1.0 · Autor: José SEO Ayres (<a href="https://maciota.com.br" target="_blank" rel="noopener">maciota.com.br</a>)</span>
+    <span>Referências: sentence-transformers, FlagEmbedding (BGE-M3), Qwen3-Embedding, pgvector, DuckDB, FastAPI</span>
+  </footer>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+# Presets de modelos e ablação — ArchDecision
+# Autor: José SEO Ayres (maciotaseo@gmail.com | https://maciota.com.br)
+
+default_pilot_backend: "tfidf_svd"
+
+embedding_backends:
+  tfidf_svd:
+    provider: "tfidf_svd"
+    model_id: "local-tfidf-svd-128-ptbr-v1"
+    dimensions: 128
+    notes: "Baseline determinístico local em CPU sem downloads; ideal para testes e CI."
+  bge_m3_dense:
+    provider: "sentence_transformers"
+    model_id: "BAAI/bge-m3"
+    dimensions: 1024
+    notes: "Começar pelo modo denso; ativar esparso/multivetorial apenas se o benchmark provar ganho."
+  qwen3_06b:
+    provider: "sentence_transformers"
+    model_id: "Qwen/Qwen3-Embedding-0.6B"
+    dimensions: 1024
+    notes: "Candidato multilíngue leve com bom suporte a pt-BR."
+  minilm_multilingual:
+    provider: "sentence_transformers"
+    model_id: "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    dimensions: 384
+    notes: "Fallback leve em CPU para benchmarks locais rápidos."
+
+reranker_backends:
+  feature_next_step:
+    provider: "feature_next_step"
+    model_id: "archdecision-next-step-reranker-v1"
+    notes: "Reranker transparente baseado na pergunta implícita do trecho, papel origem->destino e overlap lexical+semântico."
+  qwen3_reranker_06b:
+    provider: "cross_encoder"
+    model_id: "Qwen/Qwen3-Reranker-0.6B"
+    notes: "Reranker neural para ablação comparativa quando habilitado."
+  bge_reranker_v2_m3:
+    provider: "cross_encoder"
+    model_id: "BAAI/bge-reranker-v2-m3"
+    notes: "Cross-encoder multilíngue de referência."
+
+ablation_suite:
+  - name: "baseline_screaming_frog"
+    description: "Similaridade de página do Screaming Frog (baseline sem nível de seção nem regras)"
+  - name: "lexical_bm25"
+    description: "Recuperação puramente lexical (BM25+ pt-BR)"
+  - name: "dense_only"
+    description: "Cosseno simples sobre embeddings de seção"
+  - name: "hybrid_rrf"
+    description: "Fusão híbrida Lexical + Dense via Reciprocal Rank Fusion"
+  - name: "hybrid_rerank_rules"
+    description: "Híbrido + Reranker de próximo passo + Regras de elegibilidade + Abstenção"

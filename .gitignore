@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Dados de execução, crawls de clientes, bancos locais e credenciais (NUNCA versionar dados sensíveis)
+data/raw/
+data/processed/
+data/eval/private/
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/*.duckdb
+data/*.duckdb.wal
+*.parquet
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+service-account*.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

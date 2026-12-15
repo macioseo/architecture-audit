@@ -1,0 +1,266 @@
+"""CLI do ArchDecision — executa todo o ciclo do piloto ponta a ponta.
+
+Comandos:
+- seed-pilot        : gera site-piloto pt-BR (Screaming Frog + HTML + GSC/GA4 + 160+ rótulos) e roda ingestão + motor + benchmark
+- ingest-sf         : ingere exports reais do Screaming Frog + GSC/GA4 em um novo snapshot
+- run-engine        : gera fila revisável de intervenções no Ledger
+- benchmark         : executa ablação offline (Screaming Frog baseline vs Lexical vs Dense vs Hybrid vs Hybrid+Rerank+Rules)
+- export-llm-pack   : exporta lote JSONL de evidências para revisão com Gemini no Antigravity
+- import-llm-pack   : importa anotações revisadas no Antigravity para o Ledger
+- verify-html       : verifica publicação no HTML renderizado (arquivo local ou live)
+- serve             : sobe a Web UI ergonômica de fila de revisão e rotulagem
+
+Autor: José SEO Ayres (maciotaseo@gmail.com | https://maciota.com.br)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from archdecision.decisions.antigravity_bridge import export_evidence_pack, import_llm_annotations
+from archdecision.decisions.engine import DecisionEngine
+from archdecision.eval.ablation import run_ablation_benchmark
+from archdecision.ingest.behavior import join_gsc_ga4_at_url_period
+from archdecision.ingest.pilot_generator import BASE_DOMAIN, generate_pilot_dataset
+from archdecision.ingest.screaming_frog import ingest_screaming_frog_export
+from archdecision.retrieval.embeddings import create_embedding_provider
+from archdecision.retrieval.hybrid import HybridNextStepRetriever
+from archdecision.retrieval.reranker import create_reranker
+from archdecision.storage.analytical import AnalyticalStore
+from archdecision.storage.ledger import GovernanceLedger
+from archdecision.verify.experiment_guard import audit_experiment_split, propose_non_leaking_split
+from archdecision.verify.html_checker import verify_intervention_in_html
+
+
+def _default_paths(root: Path) -> tuple[Path, Path, Path]:
+    return root / "data" / "raw", root / "data" / "processed", root / "data" / "ledger.sqlite"
+
+
+def run_seed_pilot(
+    root: Path,
+    snapshot_id: str = "pilot_v1",
+    embedding_backend: str = "tfidf_svd",
+    reranker_backend: str = "feature_next_step",
+) -> dict:
+    raw_root, proc_root, db_path = _default_paths(root)
+    raw_dir = raw_root / snapshot_id
+    gen_info = generate_pilot_dataset(raw_dir)
+
+    pages, sections, edges, sf_df = ingest_screaming_frog_export(snapshot_id, raw_dir)
+    behavior = join_gsc_ga4_at_url_period(
+        site_domain=BASE_DOMAIN,
+        gsc_csv_path=raw_dir / "gsc_pages.csv",
+        ga4_csv_path=raw_dir / "ga4_landing_pages.csv",
+        period_start="2026-11-01",
+        period_end="2026-11-30",
+    )
+
+    store = AnalyticalStore(proc_root)
+    store.save_snapshot_data(
+        snapshot_id=snapshot_id,
+        pages=pages,
+        sections=sections,
+        edges=edges,
+        behavior=behavior,
+        sf_baseline_df=sf_df,
+    )
+
+    emb_provider = create_embedding_provider(embedding_backend)
+    reranker = create_reranker(reranker_backend)
+    retriever = HybridNextStepRetriever(
+        pages=pages,
+        sections=sections,
+        embedding_provider=emb_provider,
+        reranker=reranker,
+    )
+    store.save_embeddings(
+        snapshot_id=snapshot_id,
+        model_slug=emb_provider.model_slug,
+        granularity="page",
+        keys=[p.url for p in pages],
+        content_hashes=[p.content_hash for p in pages],
+        vectors=retriever.page_vectors,
+    )
+    store.save_embeddings(
+        snapshot_id=snapshot_id,
+        model_slug=emb_provider.model_slug,
+        granularity="section",
+        keys=[s.section_uid for s in sections],
+        content_hashes=[s.text_hash for s in sections],
+        vectors=retriever.section_vectors,
+    )
+
+    ledger = GovernanceLedger(db_path)
+    ledger.register_snapshot(
+        snapshot_id=snapshot_id,
+        site_domain=BASE_DOMAIN,
+        source_system="pilot_synthetic_screaming_frog",
+        extraction_version="v1.0",
+        embedding_model_id=emb_provider.model_id,
+        reranker_model_id=reranker.model_id,
+        notes="Piloto pt-BR com guias técnicos + páginas comerciais + armadilhas reais (301/404/canonical/noindex/glossários).",
+    )
+    labels_saved = ledger.upsert_labels(gen_info["labels"])
+
+    sf_baseline = store.load_sf_baseline(snapshot_id)
+    engine = DecisionEngine(
+        snapshot_id=snapshot_id,
+        site_domain=BASE_DOMAIN,
+        pages=pages,
+        sections=sections,
+        edges=edges,
+        behavior=behavior,
+        retriever=retriever,
+        sf_baseline=sf_baseline,
+    )
+    queue = engine.generate_queue(modes=("seo", "ux"))
+    interventions_saved = ledger.upsert_interventions(queue)
+
+    all_labels = ledger.list_labels(split="all", limit=1000)
+    bench = run_ablation_benchmark(
+        retriever=retriever,
+        sections=sections,
+        labels=all_labels,
+        sf_baseline=sf_baseline,
+        split="test",
+        mode="seo",
+    )
+    bench_id = ledger.save_benchmark_run(snapshot_id, bench["labels_evaluated"], bench)
+
+    three_maps = engine.audit_three_maps()
+    (store.snapshot_dir(snapshot_id) / "three_maps_audit.json").write_text(
+        json.dumps(three_maps, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+    split_proposal = propose_non_leaking_split(
+        pages=pages,
+        behavior_clicks_by_url={b.landing_url: b.gsc_clicks for b in behavior},
+    )
+    split_audit = audit_experiment_split(
+        treatment_urls=set(split_proposal["treatment_urls"]),
+        control_urls=set(split_proposal["control_urls"]),
+        existing_edges=edges,
+        planned_interventions=[i.model_dump() for i in queue],
+    )
+    (store.snapshot_dir(snapshot_id) / "experiment_split.json").write_text(
+        json.dumps({"proposal": split_proposal, "audit": split_audit}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    return {
+        "snapshot_id": snapshot_id,
+        "pages": len(pages),
+        "sections": len(sections),
+        "edges": len(edges),
+        "labels_saved": labels_saved,
+        "interventions_generated": interventions_saved,
+        "benchmark_run_id": bench_id,
+        "benchmark_delta_vs_screaming_frog": bench["delta_vs_screaming_frog"],
+        "experiment_clean": split_audit["is_clean_for_launch"],
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="archdecision",
+        description="ArchDecision — Motor de Decisões e Governança sobre Arquitetura Web",
+    )
+    parser.add_argument("--root", default=".", help="Diretório raiz do projeto")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_seed = sub.add_parser("seed-pilot", help="Gera e processa o dataset piloto completo em pt-BR")
+    p_seed.add_argument("--snapshot", default="pilot_v1")
+    p_seed.add_argument("--embedding", default="tfidf_svd")
+    p_seed.add_argument("--reranker", default="feature_next_step")
+
+    p_ing = sub.add_parser("ingest-sf", help="Ingere exports reais do Screaming Frog + GSC/GA4")
+    p_ing.add_argument("--snapshot", required=True)
+    p_ing.add_argument("--domain", required=True)
+    p_ing.add_argument("--raw-dir", required=True)
+    p_ing.add_argument("--period-start", default="2026-11-01")
+    p_ing.add_argument("--period-end", default="2026-11-30")
+    p_ing.add_argument("--embedding", default="tfidf_svd")
+    p_ing.add_argument("--reranker", default="feature_next_step")
+
+    p_exp = sub.add_parser("export-llm-pack", help="Exporta evidências em JSONL para Gemini no Antigravity")
+    p_exp.add_argument("--output", default="data/processed/llm_pack.jsonl")
+    p_exp.add_argument("--status", default="proposed")
+
+    p_imp = sub.add_parser("import-llm-pack", help="Importa anotações JSONL produzidas no Antigravity")
+    p_imp.add_argument("--input", required=True)
+
+    p_ver = sub.add_parser("verify-html", help="Verifica intervenção publicada em HTML local ou live")
+    p_ver.add_argument("--intervention-id", required=True)
+    p_ver.add_argument("--html-file", default=None)
+    p_ver.add_argument("--live", action="store_true")
+
+    p_srv = sub.add_parser("serve", help="Inicia servidor Web UI (FastAPI/Starlette)")
+    p_srv.add_argument("--host", default="127.0.0.1")
+    p_srv.add_argument("--port", type=int, default=8088)
+
+    args = parser.parse_args(argv)
+    root = Path(args.root).resolve()
+    _, proc_root, db_path = _default_paths(root)
+
+    if args.command == "seed-pilot":
+        res = run_seed_pilot(root, args.snapshot, args.embedding, args.reranker)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    elif args.command == "ingest-sf":
+        raw_dir = Path(args.raw_dir)
+        pages, sections, edges, sf_df = ingest_screaming_frog_export(args.snapshot, raw_dir)
+        behavior = join_gsc_ga4_at_url_period(
+            site_domain=args.domain,
+            gsc_csv_path=raw_dir / "gsc_pages.csv",
+            ga4_csv_path=raw_dir / "ga4_landing_pages.csv",
+            period_start=args.period_start,
+            period_end=args.period_end,
+        )
+        store = AnalyticalStore(proc_root)
+        store.save_snapshot_data(args.snapshot, pages, sections, edges, behavior, sf_df)
+        emb = create_embedding_provider(args.embedding)
+        rr = create_reranker(args.reranker)
+        retriever = HybridNextStepRetriever(pages, sections, emb, rr)
+        ledger = GovernanceLedger(db_path)
+        ledger.register_snapshot(args.snapshot, args.domain, "screaming_frog", "v1.0", emb.model_id, rr.model_id)
+        engine = DecisionEngine(
+            args.snapshot, args.domain, pages, sections, edges, behavior, retriever, store.load_sf_baseline(args.snapshot)
+        )
+        queue = engine.generate_queue()
+        saved = ledger.upsert_interventions(queue)
+        print(json.dumps({"snapshot_id": args.snapshot, "pages": len(pages), "sections": len(sections), "interventions": saved}, indent=2))
+    elif args.command == "export-llm-pack":
+        ledger = GovernanceLedger(db_path)
+        print(json.dumps(export_evidence_pack(ledger, root / args.output, status=args.status), indent=2, ensure_ascii=False))
+    elif args.command == "import-llm-pack":
+        ledger = GovernanceLedger(db_path)
+        print(json.dumps(import_llm_annotations(ledger, Path(args.input)), indent=2, ensure_ascii=False))
+    elif args.command == "verify-html":
+        ledger = GovernanceLedger(db_path)
+        item = ledger.get_intervention(args.intervention_id)
+        if not item:
+            raise SystemExit(f"Intervenção não encontrada: {args.intervention_id}")
+        out = verify_intervention_in_html(item, html_file_path=args.html_file, fetch_live=args.live)
+        vid = ledger.record_verification(
+            intervention_id=args.intervention_id,
+            source_http_status=out["source_http_status"],
+            link_found_in_page=out["link_found_in_page"],
+            link_found_in_section=out["link_found_in_section"],
+            anchor_matched=out["anchor_matched"],
+            found_anchor=out["found_anchor"],
+            target_http_status=out["target_http_status"],
+            passed=out["passed"],
+            details=out["details"],
+        )
+        print(json.dumps({"verification_id": vid, **out}, indent=2, ensure_ascii=False))
+    elif args.command == "serve":
+        import uvicorn
+        from archdecision.web.api import create_app
+
+        app = create_app(root)
+        uvicorn.run(app, host=args.host, port=args.port)
+
+
+if __name__ == "__main__":
+    main()

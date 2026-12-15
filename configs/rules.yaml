@@ -1,0 +1,77 @@
+# Regras explícitas por finalidade e taxonomia de relações — ArchDecision
+# Autor: José SEO Ayres (maciotaseo@gmail.com | https://maciota.com.br)
+
+version: "1.0.0"
+
+eligibility_modes:
+  seo:
+    description: "Recomendações voltadas a rastreabilidade, arquitetura e desempenho orgânico."
+    allowed_http_statuses: [200]
+    require_indexable: true
+    require_self_canonical: true
+    allow_redirects: false
+    allow_broken: false
+    excluded_page_roles: []
+  ux:
+    description: "Recomendações voltadas a jornada do usuário e conversão (permite noindex útil como formulário/checkout)."
+    allowed_http_statuses: [200]
+    require_indexable: false
+    require_self_canonical: false
+    allow_redirects: false
+    allow_broken: false
+    allowed_noindex_roles: ["conversion_form", "checkout", "demo_booking", "support_portal"]
+
+dom_zones:
+  editorial_zones: ["Content", "Main", "Article", "Editorial"]
+  structural_only_zones: ["Navigation", "Header", "Footer", "Aside", "Sidebar", "Related", "Breadcrumb"]
+
+relations:
+  - id: "explica"
+    label: "Explica conceito ou mecanismo"
+    description: "O destino detalha um conceito, termo técnico ou passo operacional citado no trecho."
+  - id: "compara"
+    label: "Compara alternativas ou critérios"
+    description: "O destino ajuda o leitor a escolher entre abordagens, ferramentas ou planos."
+  - id: "comprova"
+    label: "Comprova com evidência ou caso"
+    description: "O destino oferece estudo de caso, dados medidos, metodologia ou auditoria verificável."
+  - id: "resolve_objecao"
+    label: "Resolve objeção ou risco"
+    description: "O destino responde a dúvida sobre preço, prazo, risco técnico, migração ou governança."
+  - id: "leva_a_oferta"
+    label: "Leva à oferta ou diagnóstico"
+    description: "O trecho já sinaliza prontidão ou dor comercial compatível com a página de serviço/oferta."
+  - id: "leva_ao_suporte"
+    label: "Leva ao suporte ou troubleshooting"
+    description: "O destino resolve erro, manutenção, compatibilidade ou pós-implantação."
+  - id: "nenhum_link"
+    label: "Nenhum link recomendado"
+    description: "O trecho é autossuficiente ou nenhum destino disponível agrega próximo passo útil."
+
+thresholds:
+  # Hard gate: prioridade comercial NUNCA promove recomendação abaixo do piso editorial.
+  min_editorial_quality: 0.48
+  # Limiar calibrado de abstenção para evitar excesso de links em trechos autossuficientes.
+  abstention_score_floor: 0.42
+  # Similaridade alta em nível de página apenas marca investigação de sobreposição (nunca receita 301 automático).
+  overlap_investigation_cosine: 0.86
+  # Máximo de links sugeridos por seção editorial.
+  max_suggestions_per_section: 2
+  # Máximo de links sugeridos por página origem no lote piloto.
+  max_suggestions_per_page: 5
+
+rejection_reasons:
+  - code: "thematic_neighbor_not_useful"
+    label: "Vizinho temático sem utilidade prática como próximo passo"
+  - code: "premature_commercial_pitch"
+    label: "Empurra oferta comercial cedo demais no trecho"
+  - code: "wrong_audience_or_intent"
+    label: "Público ou intenção incompatível com o trecho"
+  - code: "passage_self_contained"
+    label: "Trecho autossuficiente (não precisa de link)"
+  - code: "target_lacks_proof"
+    label: "Destino não comprova ou não responde de fato à dúvida"
+  - code: "anchor_unnatural"
+    label: "Âncora artificial ou excessivamente otimizada"
+  - code: "duplicate_link_in_page"
+    label: "Página já oferece esse caminho de forma satisfatória"
