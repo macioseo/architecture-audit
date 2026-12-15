@@ -117,6 +117,82 @@ def audit_url_architecture_and_facets(
                     }
                 )
 
+    # Exemplos reais de correções de URLs para arquitetura ideal + alerta de histórico (> 3 meses de queda)
+    beh_by_norm: dict[str, BehavioralRecord] = {}
+    for b in behavior or []:
+        bp = urlparse(b.landing_url)
+        bkey = f"{bp.netloc.lower().removeprefix('www.')}{(bp.path or '/').rstrip('/') or '/'}"
+        beh_by_norm[bkey] = b
+
+    url_correction_examples: list[dict[str, Any]] = []
+    seen_issue_types: set[str] = set()
+    for p in pages:
+        if p.http_status != 200:
+            continue
+        parsed = urlparse(p.url)
+        host = parsed.netloc.lower()
+        path = parsed.path or "/"
+        issue_kind = ""
+        ideal_url = ""
+
+        if parsed.query:
+            issue_kind = "parametros_ou_ajax"
+            ideal_url = f"https://{host}{path.lower()}"
+        elif parsed.scheme == "http":
+            issue_kind = "protocolo_http_inseguro"
+            ideal_url = f"https://{host}{path.lower()}"
+        elif any(ch.isupper() for ch in path):
+            issue_kind = "letras_maiusculas"
+            ideal_url = f"https://{host}{path.lower()}"
+        elif "página" in path.lower() or "pagina" in path.lower() or any(ord(c) > 127 for c in path):
+            issue_kind = "acentuacao_ou_paginacao"
+            clean_p = path.lower().replace("/página/", "/page/").replace("/pagina/", "/page/")
+            ideal_url = f"https://{host}{clean_p}"
+        elif (
+            p.presentation_role == "guide"
+            and len([s for s in path.strip("/").split("/") if s]) == 1
+            and not path.lower().startswith(("/en/", "/es/"))
+        ):
+            issue_kind = "raiz_plana_sem_silo_blog"
+            ideal_url = f"https://{host}/blog{path.lower()}"
+
+        if not issue_kind or issue_kind in seen_issue_types:
+            continue
+        seen_issue_types.add(issue_kind)
+
+        nkey = f"{host.removeprefix('www.')}{path.rstrip('/') or '/'}"
+        beh = beh_by_norm.get(nkey)
+        has_hist = bool(beh and (beh.gsc_clicks > 0 or beh.gsc_impressions >= 10 or beh.ga4_sessions > 0))
+        perf_summary = (
+            f"GSC: {beh.gsc_clicks} cliques / {beh.gsc_impressions} imp. | GA4: {beh.ga4_sessions} sessões"
+            if beh and has_hist
+            else "Sem histórico relevante de tráfego"
+        )
+        recommendation = (
+            "ALERTA (> 3 meses de queda): URL possui histórico de desempenho. NÃO alterar a URL sem necessidade extrema; "
+            "priorizar canonical/bloqueio de parâmetros ou manter slug atual com hubs e breadcrumbs."
+            if has_hist
+            else "Sem histórico relevante: aplicar 301 para a URL ideal e atualizar todos os links internos."
+        )
+        url_correction_examples.append(
+            {
+                "current_url": p.url,
+                "ideal_url": ideal_url,
+                "issue_type": issue_kind,
+                "has_performance_history": has_hist,
+                "performance_summary": perf_summary,
+                "recommendation": recommendation,
+            }
+        )
+        if len(url_correction_examples) >= 6:
+            break
+
+    url_migration_risk_alert = (
+        "ALERTA CRÍTICO: URLs com histórico de desempenho (cliques/impressões GSC ou sessões GA4), caso sejam alteradas, "
+        "sofrerão queda de desempenho orgânico por mais de 3 meses devido à reindexação e recalibração de sinais. "
+        "Corrija parâmetros via canonical/robots e reserve redirecionamentos 301 apenas para URLs sem histórico ou duplicadas críticas."
+    )
+
     return {
         "total_urls_audited": len(pages),
         "uppercase_urls_count": len(uppercase_urls),
@@ -132,4 +208,6 @@ def audit_url_architecture_and_facets(
         "redirect_or_broken_inlinks": redirect_or_broken_inlinks[:30],
         "redirect_chains_count": len(redirect_chains),
         "redirect_chains": redirect_chains[:20],
+        "url_migration_risk_alert": url_migration_risk_alert,
+        "url_correction_examples": url_correction_examples,
     }

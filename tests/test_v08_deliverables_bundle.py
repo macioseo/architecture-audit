@@ -69,4 +69,9 @@ def test_deliverables_bundle_generates_valid_gdocs_docx_guide_jira_and_pptx(tmp_
     assert "Breadcrumbs: Visual × JSON-LD" in joined_slides
     assert "Quais são os próximos passos?" in joined_slides
     assert "Obrigado!" in joined_slides
+    assert "mais de 3 meses" in joined_slides.lower()
     assert "nível gerencial" not in joined_slides.lower()
+
+    gdocs_txt = Path(deliv["google_docs_md"]).read_text(encoding="utf-8")
+    assert "Exemplos de Correções de URLs" in gdocs_txt
+    assert "mais de 3 meses" in gdocs_txt.lower()

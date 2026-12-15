@@ -116,6 +116,23 @@ def build_google_docs_markdown(
             f"- Cadeias de redirecionamento 3xx: **{url_aud.get('redirect_chains_count', 0)}**",
             f"- Facetas indexáveis com 0 cliques e <10 impressões no GSC (*crawl waste*): **{url_aud.get('facet_indexable_waste_count', 0)}**",
             "",
+            "### 1.3 Exemplos de Correções de URLs (Arquitetura Ideal) & Alerta de Histórico",
+            f"> **ALERTA CRÍTICO:** {url_aud.get('url_migration_risk_alert', 'URLs com histórico de desempenho, caso sejam alteradas, sofrerão queda de desempenho por mais de 3 meses.')}",
+            "",
+            "| URL Atual | URL Ideal Sugerida | Problema | Histórico | Recomendação |",
+            "| :--- | :--- | :--- | :--- | :--- |",
+        ]
+    )
+    for uex in url_aud.get("url_correction_examples", []):
+        lines.append(
+            f"| `{uex['current_url']}` | `{uex['ideal_url']}` | {uex['issue_type']} | {uex['performance_summary']} | {uex['recommendation']} |"
+        )
+    if not url_aud.get("url_correction_examples"):
+        lines.append("| — | — | Nenhum desvio crítico amostrado | — | Manter monitoramento contínuo |")
+
+    lines.extend(
+        [
+            "",
             "## 2. Segundo: Navegação (Links Editoriais, Taxonomia & Fluxo GA4)",
             "| URL Estratégica | Papel (GOV.UK) | Links Editoriais | Menu/Footer | Dep. Global | Diagnóstico |",
             "| :--- | :--- | :---: | :---: | :---: | :--- |",
@@ -396,6 +413,32 @@ def write_executive_docx(
             mp_rows,
         )
 
+    _add_styled_heading(doc, "2B. Exemplos de Correção de URLs (Arquitetura Ideal) & Alerta (> 3 meses)", level=2)
+    _add_body_paragraph(
+        doc,
+        url_aud.get(
+            "url_migration_risk_alert",
+            "URLs com histórico de desempenho, caso sejam alteradas, sofrerão queda de desempenho por mais de 3 meses.",
+        ),
+        bold_prefix="ALERTA CRÍTICO: ",
+    )
+    uex_rows = [
+        [
+            uex["current_url"],
+            uex["ideal_url"],
+            uex["issue_type"],
+            uex["performance_summary"],
+            uex["recommendation"],
+        ]
+        for uex in url_aud.get("url_correction_examples", [])
+    ]
+    if uex_rows:
+        _add_styled_table(
+            doc,
+            ["URL Atual", "URL Ideal Sugerida", "Desvio", "Histórico GSC/GA4", "Recomendação"],
+            uex_rows,
+        )
+
     _add_styled_heading(doc, "3. Segundo: Navegação & Caminhos Estratégicos", level=1)
     nav_rows = [
         [
@@ -512,6 +555,7 @@ def build_implementation_guide_markdown(
         "- Corrigir imediatamente links internos apontando para `301`/`404` trocando o `href` direto pela URL final `HTTP 200`.",
         "- Garantir que `H1` único represente o tema central da página no template, removendo `H2`/`H5` decorativos de carrinho, newsletter ou barra lateral.",
         "- Aplicar `noindex,follow` + canonical para o hub pai nas facetas sem demanda orgânica.",
+        "- **ALERTA DE MIGRAÇÃO (> 3 meses):** nunca alterar o endereço de URLs com histórico de desempenho (GSC/GA4) sem necessidade extrema, pois a alteração provoca queda de desempenho por **mais de 3 meses**.",
         "- Incluir `JSON-LD` (`Article`, `Person`, `Organization`, `BreadcrumbList`, `Service`/`Product`) refletindo apenas autoria e datas visíveis na página.",
         "- Garantir botões e CTAs primários com altura mínima de `44px` e `<a>` rastreáveis com `href` real (nunca `<span onclick>` ou `href='#'`).",
         "- Implementar **breadcrumbs visuais (`<nav aria-label='breadcrumb'>`) espelhados com `BreadcrumbList` em JSON-LD** em categorias, produtos, serviços e blogposts.",
@@ -1152,7 +1196,7 @@ def write_executive_pptx(
         cur_x += w_seg
 
     _add_native_chart(
-        s5, 0.8, 3.4, 11.7, 3.4,
+        s5, 0.8, 3.3, 11.7, 2.85,
         categories=["Links 3xx/4xx", "Facetas Crawl Waste", "URLs Maiúsculas", "Cadeias 3xx", "Barra Final"],
         series_list=[(
             "Ocorrências",
@@ -1167,6 +1211,15 @@ def write_executive_pptx(
         )],
         chart_type=XL_CHART_TYPE.COLUMN_CLUSTERED,
         title="Saúde e Higiene de URLs no Crawl",
+    )
+    alert_box = s5.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, PptxInches(0.8), PptxInches(6.28), PptxInches(11.7), PptxInches(0.68))
+    alert_box.fill.solid()
+    alert_box.fill.fore_color.rgb = _rgb_pptx("FEF3C7")
+    alert_box.line.color.rgb = _rgb_pptx(HEX_AMBER)
+    _add_textbox(
+        s5, 0.95, 6.34, 11.4, 0.56,
+        "ALERTA: URLs com histórico de desempenho (GSC/GA4), caso sejam alteradas, sofrerão queda por mais de 3 meses. Exemplos de URL ideal estão no DOCX/MD.",
+        font_size=12, bold=True, color_hex="92400E", align=PP_ALIGN.CENTER,
     )
 
     # Slide 6 — Estrutura de Página (H1 -> H2 -> H3 & Imagens) — Gráfico + Diagrama Visual
