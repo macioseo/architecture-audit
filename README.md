@@ -54,7 +54,12 @@ $env:PYTHONPATH = "src"
 # 1. Scaffold client/month folder
 python -m archdecision.cli --client "Acme" --period "2026-12" init-audit --domain "acme.com.br"
 
-# 2. Ingest Screaming Frog + GSC + GA4 exports and generate all artifacts & deliverables
+# 2. (Recommended) Generate html_manifest.json from Screaming Frog Store HTML exports
+python -m archdecision.cli --client "Acme" --period "2026-12" build-html-manifest
+# Or fetch priority URLs directly with SSRF protection if Store HTML was skipped:
+# python -m archdecision.cli --client "Acme" --period "2026-12" fetch-htmls --max-urls 150
+
+# 3. Ingest Screaming Frog + GSC + GA4 exports and generate all artifacts & deliverables
 python -m archdecision.cli --client "Acme" --period "2026-12" ingest-sf `
   --domain acme.com.br `
   --money-pages "https://acme.com.br/service-a,https://acme.com.br/pricing"

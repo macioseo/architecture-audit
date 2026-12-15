@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Manual de Execução da Auditoria — Nível Júnior (DOC-ARCH-MAN-001 v1.3.2)</title>
+  <title>Manual de Execução da Auditoria — Nível Júnior (DOC-ARCH-MAN-001 v1.4.0)</title>
   <style>
     :root {
       --orange: #EA5A28;
@@ -367,7 +367,7 @@
 <body>
   <header class="hero">
     <div class="hero-inner">
-      <p class="hero-kicker">DOC-ARCH-MAN-001 · Versão 1.3.2 · Status: Aprovado · ArchDecision v0.8.1</p>
+      <p class="hero-kicker">DOC-ARCH-MAN-001 · Versão 1.4.0 · Status: Aprovado · ArchDecision v0.9.0</p>
       <h1>Manual de Execução da Auditoria — Nível Júnior</h1>
       <p>Guia sequencial completo para executar uma auditoria de Arquitetura da Informação, Linkagem Interna, Indexabilidade (= Entendimento pela Máquina) e Jornada de Conversão do início à entrega final.</p>
     </div>
@@ -401,14 +401,14 @@
         <div tabindex="0" role="region" aria-label="Metadados do manual" class="table-wrapper">
           <table>
             <tbody>
-              <tr><th>Código do Documento</th><td><code>DOC-ARCH-MAN-001</code></td><th>Versão do Manual</th><td><code>1.3.2</code> (ArchDecision <code>v0.8.1</code>)</td></tr>
+              <tr><th>Código do Documento</th><td><code>DOC-ARCH-MAN-001</code></td><th>Versão do Manual</th><td><code>1.4.0</code> (ArchDecision <code>v0.9.0</code>)</td></tr>
               <tr><th>Status</th><td><span class="pill pill-ok">Aprovado</span></td><th>Data da Versão</th><td><code>2026-12-15</code></td></tr>
               <tr><th>Autor / Aprovador</th><td>José SEO Ayres (<code>maciotaseo@gmail.com</code>)</td><th>Aplicabilidade</th><td><code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\Arquitetura\&lt;AAAA-MM&gt;\</code></td></tr>
             </tbody>
           </table>
         </div>
         <details>
-          <summary>Histórico de Revisões deste Manual (1.0.0 → 1.3.2)</summary>
+          <summary>Histórico de Revisões deste Manual (1.0.0 → 1.4.0)</summary>
           <div tabindex="0" role="region" aria-label="Histórico de revisões" class="table-wrapper">
             <table>
               <thead>
@@ -422,6 +422,7 @@
                 <tr><td><code>1.3.0</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Inclusão da Lista de Checagem Rápida no início do manual e versão HTML interativa.</td></tr>
                 <tr><td><code>1.3.1</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Ajuste da pasta padrão da auditoria para subpasta <code>Arquitetura\</code>.</td></tr>
                 <tr><td><code>1.3.2</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Correção da ordem da hierarquia para <code>E:\Clientes\Neil Patel\Clientes\&lt;Cliente&gt;\Arquitetura\&lt;AAAA-MM&gt;\</code>.</td></tr>
+                <tr><td><code>1.4.0</code></td><td>2026-12-15</td><td>José SEO Ayres</td><td>Contextualização da desativação da API gratuita do Gemini no Screaming Frog; fluxo oficial com <code>Store HTML</code> (<code>Bulk Export → Web → All Page Source</code>), <code>build-html-manifest</code> e fallback seguro <code>fetch-htmls</code> (<code>ArchDecision v0.9.0</code>).</td></tr>
               </tbody>
             </table>
           </div>
@@ -564,11 +565,14 @@ python -m archdecision.cli --client "Acme" --period "2026-12" init-audit --domai
         <div class="callout callout-warn">
           <strong>Regras de formatação:</strong> salve sempre em <strong>CSV UTF-8 (delimitado por vírgula)</strong>; use ponto (<code>.</code>) em decimais (<code>0.34</code>, nunca <code>34%</code>); remova <code>?utm_...</code>, <code>fbclid</code>, <code>gclid</code> e <code>#ancoras</code>.
         </div>
+        <div class="callout callout-warn">
+          <strong>Não ative a API gratuita do Gemini no Screaming Frog:</strong> a API gratuita sofre bloqueios de taxa (<code>429</code>) e mistura menu/rodapé nos vetores. O <strong>ArchDecision</strong> calcula embeddings híbridos localmente em Python sobre o texto editorial limpo de <code>html_snapshots\</code>.
+        </div>
         <ol>
-          <li><strong>Screaming Frog:</strong> ative <em>JavaScript Rendering</em> se o site depender de JS; exporte <code>internal_html.csv</code> (Internal → HTML) e <code>all_inlinks.csv</code> (Bulk Export → Links → All Inlinks).</li>
+          <li><strong>Screaming Frog:</strong> ative <em>JavaScript Rendering</em> se o site depender de JS; em <strong>Config → Spider → Extraction</strong> marque <strong>Store HTML</strong>; exporte <code>internal_html.csv</code> (Internal → HTML) e <code>all_inlinks.csv</code> (Bulk Export → Links → All Inlinks).</li>
           <li><strong>GSC + GA4 (Recorte Top 100 GSC ∪ Top 100 GA4 ∪ Money Pages):</strong> exporte usando exatamente a mesma janela de datas em <code>gsc_pages.csv</code> e <code>ga4_landing_pages.csv</code>.</li>
           <li><strong>Fluxo de Navegação sem BigQuery (<code>navigation_transitions.csv</code>):</strong> no GA4, vá em <em>Explorar → Forma Livre</em>, adicione dimensões <code>Page referrer</code> + <code>Page path and screen class</code>, métricas <code>Views</code>, <code>Key events</code>, <code>Bounce rate</code> e filtre <code>Page referrer</code> contendo o domínio do cliente.</li>
-          <li><strong>HTMLs opcionais:</strong> salve em <code>raw\html_snapshots\</code> e crie <code>raw\html_manifest.json</code> neste modelo:</li>
+          <li><strong>Snapshots HTML (Recomendado):</strong> no Screaming Frog use <strong>Bulk Export → Web → All Page Source</strong> para salvar em <code>raw\html_snapshots\</code> e rode <code>archdecision build-html-manifest --raw ...</code>. Se esqueceu de marcar <em>Store HTML</em>, rode <code>archdecision fetch-htmls --raw ... --max-urls 150</code> para baixar apenas as URLs prioritárias (com proteção anti-SSRF) e gerar <code>raw\html_manifest.json</code> automaticamente:</li>
         </ol>
         <div class="code-wrap">
           <pre><code>{
@@ -702,8 +706,8 @@ python -m archdecision.cli --client "Acme" --period "2026-12" verify-html --inte
   </div>
 
   <footer class="footer">
-    <span>DOC-ARCH-MAN-001 v1.3.2 · Autor: José SEO Ayres (<a href="https://maciota.com.br" target="_blank" rel="noopener">maciota.com.br</a>)</span>
-    <span>ArchDecision v0.8.1 · Controle Documental ISO 9001 Cl. 7.5</span>
+    <span>DOC-ARCH-MAN-001 v1.4.0 · Autor: José SEO Ayres (<a href="https://maciota.com.br" target="_blank" rel="noopener">maciota.com.br</a>)</span>
+    <span>ArchDecision v0.9.0 · Controle Documental ISO 9001 Cl. 7.5</span>
   </footer>
 
   <script>

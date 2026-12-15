@@ -5,7 +5,7 @@
 | Campo | Valor |
 | :--- | :--- |
 | **Código do Documento** | `DOC-ARCH-MAN-001` |
-| **Versão do Manual** | `1.3.2` (compatível com **ArchDecision `v0.8.1`**) |
+| **Versão do Manual** | `1.4.0` (compatível com **ArchDecision `v0.9.0`**) |
 | **Status** | `Aprovado` |
 | **Data da Versão** | `2026-12-15` |
 | **Autor** | José SEO Ayres (`maciotaseo@gmail.com` · [https://maciota.com.br](https://maciota.com.br)) |
@@ -24,6 +24,7 @@
 | `1.3.0` | `2026-12-15` | José SEO Ayres | Inclusão da **Lista de Checagem Rápida** no início do manual e versão HTML interativa (`16dc4bc`, `87fad2a`). |
 | `1.3.1` | `2026-12-15` | José SEO Ayres | Ajuste da pasta padrão da auditoria para subpasta `Arquitetura\` (`021663f`). |
 | `1.3.2` | `2026-12-15` | José SEO Ayres | Correção da ordem da hierarquia para `E:\Clientes\Neil Patel\Clientes\<Cliente>\Arquitetura\<AAAA-MM>\`. |
+| `1.4.0` | `2026-12-15` | José SEO Ayres | Contextualização da desativação da API gratuita do Gemini no Screaming Frog; fluxo oficial com `Store HTML` (`Bulk Export → Web → All Page Source`), `build-html-manifest` e fallback seguro `fetch-htmls` (`ArchDecision v0.9.0`). |
 
 ---
 
@@ -112,9 +113,14 @@ Antes de salvar qualquer CSV:
 
 ### Bloco A — Exports do Screaming Frog (Obrigatórios)
 
+> [!IMPORTANT]
+> **Não ative a API gratuita do Gemini no Screaming Frog para extrair Embeddings Semânticos!**  
+> A API gratuita sofre bloqueios frequentes de limite de taxa (`429 Too Many Requests`) e mistura texto de menu/rodapé nos vetores. No **ArchDecision**, os embeddings híbridos rodam **100% localmente** em Python (sem custo e sem limite) sobre o texto editorial limpo extraído dos snapshots HTML, deixando a IA do Antigravity exclusivamente para decisões estratégicas (`export-llm-pack`).
+
 1. Abra o **Screaming Frog SEO Spider**.
 2. Se o site carrega conteúdo principal via JavaScript (React/Next/Vue), vá em **Config → Spider → Rendering → JavaScript** antes de iniciar.
-3. Digite `https://<dominio>` e clique em **Start**. Aguarde chegar a 100%.
+3. **Para habilitar a auditoria semântica local (`H1→H2→H3`, Imagens `ALT`/filename, JSON-LD e embeddings locais):** vá em **Config → Spider → Extraction** e marque **Store HTML** (e **Store Rendered HTML** se usou renderização JS).
+4. Digite `https://<dominio>` e clique em **Start**. Aguarde chegar a 100%.
 
 #### Arquivo 1: `internal_html.csv` (**OBRIGATÓRIO**)
 No Screaming Frog: aba **Internal** → filtro **HTML** → botão **Export**. Salve como `internal_html.csv`.
@@ -211,9 +217,17 @@ Crie no Excel/Sheets para as **Money Pages**, cases e principais guias:
 #### Arquivo 8: `crux_metrics.csv` (**Opcional — Core Web Vitals reais 28 dias**)
 Colunas: `url`, `form_factor` (`PHONE` ou `DESKTOP`), `lcp_p75_ms`, `inp_p75_ms`, `cls_p75`.
 
-#### Pasta 9: `html_snapshots/` + `html_manifest.json` (**Opcional — Ativa auditoria `H1→H2→H3`, Imagens `ALT`/filename e `JSON-LD`**)
-- Quando usar: sempre que quiser auditar estrutura de headings, contexto de imagens e Schema.org.
-- Salve os arquivos `.html` das páginas principais dentro de `html_snapshots/` e crie `html_manifest.json` exatamente neste formato (atenção para não deixar vírgula sobrando após o último item):
+#### Pasta 9: `html_snapshots/` + `html_manifest.json` (**Recomendado — Ativa auditoria `H1→H2→H3`, Imagens `ALT`/filename, `JSON-LD` e Embeddings Locais**)
+- **Por que usar em vez dos embeddings do Screaming Frog:** evita erros `429` da API gratuita do Gemini e permite que o ArchDecision extraia apenas o texto editorial limpo (sem menu/footer).
+- **Opção 1 (via Screaming Frog — mais completa):** com **Store HTML** ativado antes do crawl, vá em **Bulk Export → Web → All Page Source** e salve os arquivos `.html` dentro de `raw\html_snapshots\`. Em seguida, gere o manifesto automaticamente:
+```powershell
+archdecision build-html-manifest --raw "E:\Clientes\Neil Patel\Clientes\<Cliente>\Arquitetura\<AAAA-MM>\raw"
+```
+- **Opção 2 (via ArchDecision — se você esqueceu de marcar Store HTML):** baixe automaticamente as URLs prioritárias (Home, top GSC, top GA4 e *Money Pages*, com proteção anti-SSRF) direto pelo CLI:
+```powershell
+archdecision fetch-htmls --raw "E:\Clientes\Neil Patel\Clientes\<Cliente>\Arquitetura\<AAAA-MM>\raw" --max-urls 150
+```
+- O comando gera `html_manifest.json` automaticamente no formato abaixo (se criar manualmente, atenção para não deixar vírgula sobrando após o último item):
 ```json
 {
   "https://acme.com.br/": "html_snapshots/home.html",
